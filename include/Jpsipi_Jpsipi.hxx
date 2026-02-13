@@ -16,19 +16,19 @@
 namespace ListgenHadrons {
 using dcomplex = std::complex<double>;
 
-void Eval_piJpsi_piJpsi(const int, const int, const int, const std::string&);
-dcomplex Eval_piJpsi_piJpsi_sub(const QIndexUtil::QuarkIndices&, const std::vector<Permutation>&, const int);
+void Eval_Jpsipi_Jpsipi(const int, const int, const int, const std::string&);
+dcomplex Eval_Jpsipi_Jpsipi_sub(const QIndexUtil::QuarkIndices&, const std::vector<Permutation>&, const int);
 
-void Eval_piJpsi_piJpsi(const int nq, const int nc, const int nd, const std::string& opath) {
+void Eval_Jpsipi_Jpsipi(const int nq, const int nc, const int nd, const std::string& opath) {
     // Hard requirement
     if (nq != 4) {
-        throw std::invalid_argument("Eval_piJpsi_piJpsi: requires nq == 4");
+        throw std::invalid_argument("Eval_Jpsipi_Jpsipi: requires nq == 4");
     }
     if (nc <= 0 || nd <= 0) {
-        throw std::invalid_argument("Eval_piJpsi_piJpsi: nc, nd must be positive");
+        throw std::invalid_argument("Eval_Jpsipi_Jpsipi: nc, nd must be positive");
     }
 
-    // permutations for piJpsi <- piJpsi
+    // permutations for Jpsipi <- Jpsipi
     const std::vector<Permutation> perms = {
         { {0, 1, 2, 3}, +1.0 }
     };
@@ -38,7 +38,7 @@ void Eval_piJpsi_piJpsi(const int nq, const int nc, const int nd, const std::str
     constexpr double eps = 1.0e-12;
     const int dim = nc * nd;
 
-    for (int nu = 1; nu <= 3; ++nu) {
+    for (int mu = 1; mu <= 3; ++mu) {
         LoopList out(nq, nc, nd);
 
         QIndexUtil::QuarkIndices qi(nc, nd, nq);
@@ -52,7 +52,7 @@ void Eval_piJpsi_piJpsi(const int nq, const int nc, const int nd, const std::str
             qi.set_cd(2, cd2);
             qi.set_cd(3, cd3);
 
-            const dcomplex c = Eval_piJpsi_piJpsi_sub(qi, perms, nu);
+            const dcomplex c = Eval_Jpsipi_Jpsipi_sub(qi, perms, mu);
             if (std::abs(c) >= eps) {
                 out.push_back(qi.cd(), c);
             }
@@ -60,24 +60,24 @@ void Eval_piJpsi_piJpsi(const int nq, const int nc, const int nd, const std::str
 
         out.validate();
 
-        // "lst_piJpsi_piJpsi._{nu}" e.g. lst_piJpsi_piJpsi._1
+        // "lst_Jpsipi_Jpsipi._{mu}" e.g. lst_Jpsipi_Jpsipi._1
         std::string fname;
-        if (opath.empty())  fname = (boost::format("lst_piJpsi_piJpsi._%1d") %nu).str();
-        else                fname = (boost::format("%s/lst_piJpsi_piJpsi._%1d") %opath %nu).str();
+        if (opath.empty())  fname = (boost::format("lst_Jpsipi_Jpsipi.%1d_") %mu).str();
+        else                fname = (boost::format("%s/lst_Jpsipi_Jpsipi.%1d_") %opath %mu).str();
         out.save_binary(fname);
     }
 }
 
-dcomplex Eval_piJpsi_piJpsi_sub(const QIndexUtil::QuarkIndices& qi, const std::vector<Permutation>& perms, const int nu) {
+dcomplex Eval_Jpsipi_Jpsipi_sub(const QIndexUtil::QuarkIndices& qi, const std::vector<Permutation>& perms, const int mu) {
     // Hard invariant
     const int nq = 4;
-    const int mu = 5;   // auto choose gamma5
+    const int nu = 5;   // auto choose gamma5
 
-    if (nu < 1 || nu > 3) {
-        throw std::invalid_argument("Eval_piJpsi_piJpsi_sub: requires nu in {1,2,3}");
+    if (mu < 1 || mu > 3) {
+        throw std::invalid_argument("Eval_Jpsipi_Jpsipi_sub: requires mu in {1,2,3}");
     }
     if (qi.nq() != nq) {
-        throw std::invalid_argument("Eval_piJpsi_piJpsi_sub: qi.color and qi.dirac must have size 4");
+        throw std::invalid_argument("Eval_Jpsipi_Jpsipi_sub: qi.color and qi.dirac must have size 4");
     }
 
     // Validate permutations once

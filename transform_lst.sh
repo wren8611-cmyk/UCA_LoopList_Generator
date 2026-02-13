@@ -1,7 +1,7 @@
 #!/bin/bash
 
 PYTHON="$HOME/anaconda3/bin/python3.12"
-SCRIPT="src/ListTransformer.py"
+SCRIPT="progs/ListTransformer.py"
 
 # Check if at least one argument is provided
 if [ "$#" -lt 1 ]; then
