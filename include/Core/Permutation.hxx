@@ -1,4 +1,5 @@
 #pragma once
+
 #include <vector>
 #include <stdexcept>
 #include <cstddef>
@@ -34,4 +35,4 @@ struct Permutation {
             }
         }
     }
-};
+};  // struct Permutation

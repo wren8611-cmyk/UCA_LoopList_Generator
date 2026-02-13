@@ -3,3 +3,5 @@ Lists/
 Lists.HAL/
 !Lists/README
 !Lists.HAL/README
+lst_*
+a.out
