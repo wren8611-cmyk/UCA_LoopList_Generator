@@ -1,8 +1,16 @@
 __pycache__/
-uca_lst
-uca_lst.hal
-uca_lst.orig
-!uca_lst/README
-!uca_lst.hal/README
+uca_lst.orig/
 lst_*
 a.out
+
+# Ignore everything inside
+uca_lst/*
+uca_lst.hal/*
+
+# But keep the directories themselves
+!uca_lst/
+!uca_lst.hal/
+
+# And keep their README files
+!uca_lst/README
+!uca_lst.hal/README
