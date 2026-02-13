@@ -2,7 +2,7 @@ import os
 import sys
 import LoopWrapper as lwrap
 
-OUTPUT_DIR = "Lists.HAL"
+OUTPUT_DIR = "uca_lst.hal"
 
 def ListTransform(inpath):
     fname = os.path.basename(inpath)
