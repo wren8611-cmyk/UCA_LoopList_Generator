@@ -1,0 +1,5 @@
+__pycache__/
+Lists/
+Lists.HAL/
+!Lists/README
+!Lists.HAL/README
