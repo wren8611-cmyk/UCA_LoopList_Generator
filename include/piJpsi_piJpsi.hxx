@@ -16,10 +16,10 @@
 namespace ListgenHadrons {
 using dcomplex = std::complex<double>;
 
-void Eval_piJpsi_piJpsi(const int, const int, const int);
+void Eval_piJpsi_piJpsi(const int, const int, const int, const std::string&);
 dcomplex Eval_piJpsi_piJpsi_sub(const QIndexUtil::QuarkIndices&, const std::vector<Permutation>&, const int);
 
-void Eval_piJpsi_piJpsi(const int nq, const int nc, const int nd) {
+void Eval_piJpsi_piJpsi(const int nq, const int nc, const int nd, const std::string& opath) {
     // Hard requirement
     if (nq != 4) {
         throw std::invalid_argument("Eval_piJpsi_piJpsi: requires nq == 4");
@@ -61,9 +61,9 @@ void Eval_piJpsi_piJpsi(const int nq, const int nc, const int nd) {
         out.validate();
 
         // "lst_piJpsi_piJpsi._{nu}" e.g. lst_piJpsi_piJpsi._1
-        const std::string fname =
-            (boost::format("lst_piJpsi_piJpsi._%1d") % nu).str();
-
+        std::string fname;
+        if (opath.empty())  fname = (boost::format("lst_piJpsi_piJpsi._%1d") %nu).str();
+        else                fname = (boost::format("%s/lst_piJpsi_piJpsi._%1d") %opath %nu).str();
         out.save_binary(fname);
     }
 }

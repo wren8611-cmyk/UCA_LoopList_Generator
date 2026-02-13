@@ -16,10 +16,10 @@
 namespace ListgenHadrons {
 using dcomplex = std::complex<double>;
 
-void Eval_rhorho_rhorho(const int, const int, const int);
+void Eval_rhorho_rhorho(const int, const int, const int, const std::string&);
 dcomplex Eval_rhorho_rhorho_sub(const QIndexUtil::QuarkIndices&, const std::vector<Permutation>&, const int, const int);
 
-void Eval_rhorho_rhorho(const int nq, const int nc, const int nd) {
+void Eval_rhorho_rhorho(const int nq, const int nc, const int nd, const std::string& opath) {
     // Hard requirement
     if (nq != 4) {
         throw std::invalid_argument("Eval_rhorho_rhorho: requires nq == 4");
@@ -65,9 +65,9 @@ void Eval_rhorho_rhorho(const int nq, const int nc, const int nd) {
             out.validate();
 
             // "lst_rhorho_rhorho.{mu}{nu}" e.g. lst_rhorho_rhorho.21
-            const std::string fname =
-                (boost::format("lst_rhorho_rhorho.%1d%1d") % mu % nu).str();
-
+            std::string fname;
+            if (opath.empty())  fname = (boost::format("lst_rhorho_rhorho.%1d%1d") %mu %nu).str();
+            else                fname = (boost::format("%s/lst_rhorho_rhorho.%1d%1d") %opath %mu %nu).str();
             out.save_binary(fname);
         }
     }

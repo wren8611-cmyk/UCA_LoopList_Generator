@@ -1,7 +1,8 @@
 __pycache__/
-Lists/
-Lists.HAL/
-!Lists/README
-!Lists.HAL/README
+uca_lst
+uca_lst.hal
+uca_lst.orig
+!uca_lst/README
+!uca_lst.hal/README
 lst_*
 a.out
