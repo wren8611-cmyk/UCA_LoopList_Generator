@@ -2,6 +2,8 @@ __pycache__/
 uca_lst.orig/
 lst_*
 a.out
+gen_lst
+loadlst
 
 # Ignore everything inside
 uca_lst/*
