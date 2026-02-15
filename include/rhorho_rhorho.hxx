@@ -21,12 +21,8 @@ dcomplex Eval_rhorho_rhorho_sub(const QIndexUtil::QuarkIndices&, const std::vect
 
 void Eval_rhorho_rhorho(const int nq, const int nc, const int nd, const std::string& opath) {
     // Hard requirement
-    if (nq != 4) {
-        throw std::invalid_argument("Eval_rhorho_rhorho: requires nq == 4");
-    }
-    if (nc <= 0 || nd <= 0) {
-        throw std::invalid_argument("Eval_rhorho_rhorho: nc, nd must be positive");
-    }
+    if (nq != 4)                throw std::invalid_argument("Eval_rhorho_rhorho: requires nq == 4");
+    if (nc <= 0 || nd <= 0)     throw std::invalid_argument("Eval_rhorho_rhorho: nc, nd must be positive");
 
     // permutations for rhorho <- rhorho
     const std::vector<Permutation> perms = {
@@ -77,12 +73,8 @@ dcomplex Eval_rhorho_rhorho_sub(const QIndexUtil::QuarkIndices& qi, const std::v
     // Hard invariant
     const int nq = 4;
 
-    if (mu < 1 || mu > 3 || nu < 1 || nu > 3) {
-        throw std::invalid_argument("Eval_rhorho_rhorho_sub: requires mu, nu in {1,2,3}");
-    }
-    if (qi.nq() != nq) {
-        throw std::invalid_argument("Eval_rhorho_rhorho_sub: qi.color and qi.dirac must have size 4");
-    }
+    if (mu < 1 || mu > 3 || nu < 1 || nu > 3)   throw std::invalid_argument("Eval_rhorho_rhorho_sub: requires mu, nu in {1,2,3}");
+    if (qi.nq() != nq)                          throw std::invalid_argument("Eval_rhorho_rhorho_sub: qi.color and qi.dirac must have size 4");
 
     // Validate permutations once
     for (const auto& P : perms) {
