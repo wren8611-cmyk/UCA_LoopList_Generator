@@ -56,6 +56,7 @@ void Eval_Jpsipi_Jpsipi(const int nq, const int nc, const int nd, const std::str
         } // omp parallel
 
         out.validate();
+        out.sort_by_idx_reverse_lex();
 
         // "lst_Jpsipi_Jpsipi.{mu}{nu}" e.g. lst_Jpsipi_Jpsipi.21
         std::string fname;

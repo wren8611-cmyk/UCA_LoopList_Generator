@@ -70,7 +70,9 @@ void Eval_NN_NN(const int nq, const int nc, const int nd, const std::string& opa
         } // omp parallel
 
         out_pp.validate();
+        out_pp.sort_by_idx_reverse_lex();
         out_pn.validate();
+        out_pn.sort_by_idx_reverse_lex();
 
         std::string fname_pp, fname_pn;
         if (opath.empty()) {

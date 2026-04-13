@@ -56,6 +56,7 @@ void Eval_rhorho_rhorho(const int nq, const int nc, const int nd, const std::str
         } // omp parallel
 
         out.validate();
+        out.sort_by_idx_reverse_lex();
 
         // "lst_rhorho_rhorho.{mu}{nu}" e.g. lst_rhorho_rhorho.21
         std::string fname;

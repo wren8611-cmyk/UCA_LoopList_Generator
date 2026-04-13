@@ -125,7 +125,7 @@ public:
         }
     }
 
-    void print_info(std::ostream& os = std::cout, std::size_t max_print = 100) const {
+    void print_info(std::ostream& os = std::cout, std::size_t max_print = 20) const {
         if (!label_.empty()) os << "LoopList: " << label_ << "\n";
         else os << "LoopList\n";
 
@@ -266,6 +266,32 @@ public:
         if (do_validate) out.validate();
         out.label_ = path;
         return out;
+    }
+
+    void sort_by_idx_reverse_lex() {
+        std::vector<std::pair<std::vector<int>, dcomplex>> zipped;
+        zipped.reserve(nentries_);
+    
+        for (std::size_t k = 0; k < nentries_; ++k) {
+            zipped.emplace_back(std::move(cdidx_[k]), values_[k]);
+        }
+    
+        std::sort(zipped.begin(), zipped.end(),
+            [this](const auto& a, const auto& b) {
+                const auto& va = a.first;
+                const auto& vb = b.first;
+    
+                for (int q = nq_ - 1; q >= 0; --q) {
+                    if (va[q] != vb[q])
+                        return va[q] < vb[q];
+                }
+                return false;
+            });
+    
+        for (std::size_t k = 0; k < nentries_; ++k) {
+            cdidx_[k] = std::move(zipped[k].first);
+            values_[k] = zipped[k].second;
+        }
     }
 
 private:

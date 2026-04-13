@@ -65,6 +65,7 @@ void Eval_NeutronDbar0_ProtonDM(const int nq, const int nc, const int nd, const 
         } // omp parallel
 
         out.validate();
+        out.sort_by_idx_reverse_lex();
 
         // "lst_NeutronDbar0_ProtonDM.{alp}_" e.g. lst_NeutronDbar0_ProtonDM.15
         std::string fname;
@@ -128,6 +129,7 @@ void Eval_ProtonDM_ProtonDM(const int nq, const int nc, const int nd, const std:
         } // omp parallel
 
         out.validate();
+        out.sort_by_idx_reverse_lex();
 
         // "lst_ProtonDM_ProtonDM.{alp}_" e.g. lst_ProtonDM_ProtonDM.15
         std::string fname;
