@@ -77,6 +77,18 @@ public:
         return { cdidx_[k], values_[k] };
     }
 
+    // ---- utility ----
+    void append(const LoopList& other) {
+        if (nq_ != other.nq_ || nc_ != other.nc_ || nd_ != other.nd_)   throw std::invalid_argument("LoopList::append: metadata mismatch");
+
+        cdidx_.reserve(cdidx_.size() + other.cdidx_.size());
+        values_.reserve(values_.size() + other.values_.size());
+
+        cdidx_.insert(cdidx_.end(), other.cdidx_.begin(), other.cdidx_.end());
+        values_.insert(values_.end(), other.values_.begin(), other.values_.end());
+        nentries_ = cdidx_.size();
+    }
+
     const std::vector<std::vector<int>>& idx_data() const noexcept { return cdidx_; }
     const std::vector<dcomplex>& values_data() const noexcept { return values_; }
 
@@ -113,7 +125,7 @@ public:
         }
     }
 
-    void print_info(std::ostream& os = std::cout, std::size_t max_print = 1000) const {
+    void print_info(std::ostream& os = std::cout, std::size_t max_print = 100) const {
         if (!label_.empty()) os << "LoopList: " << label_ << "\n";
         else os << "LoopList\n";
 
@@ -125,10 +137,14 @@ public:
             return;
         }
 
-        if (nentries_ >= max_print) {
-            os << "  (entries >= " << max_print << ", not printing list)\n";
-            return;
-        }
+        std::size_t outmax = nentries_;
+        if (nentries_ >= max_print) outmax = max_print;
+
+        //if (nentries_ >= max_print) {
+        //    os << "  (entries >= " << max_print << ", not printing list)\n";
+        //    return;
+        //}
+
 
         // Save formatting state
         const auto old_flags = os.flags();
@@ -154,7 +170,7 @@ public:
 
         os << std::fixed << std::setprecision(8);
 
-        for (std::size_t k = 0; k < nentries_; ++k) {
+        for (std::size_t k = 0; k < outmax; ++k) {
             os << "  " << std::setw(kw) << k << "  ";
 
             os << "[";

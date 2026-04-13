@@ -44,7 +44,7 @@ inline const std::vector<std::vector<dcomplex>> zgm = {
     { {+1, 0}, {-1, 0}, {+1, 0}, {-1, 0} },     // gamma5*C
 };  // non-zero val of gamma matrix
 
-inline const std::vector<std::pair<std::vector<int>, double>> eps = {
+inline const std::vector<std::pair<std::vector<int>, double>> epstab = {
     {{0, 1, 2}, +1.0},
     {{1, 2, 0}, +1.0},
     {{2, 0, 1}, +1.0},
@@ -53,6 +53,17 @@ inline const std::vector<std::pair<std::vector<int>, double>> eps = {
     {{1, 0, 2}, -1.0},
 };  // SU(3) Levi-Civita tensor
 
+constexpr double eps(const int i, const int j, const int k) noexcept {
+    if (i == j || j == k || i == k) return 0.0;
+
+    if ((i == 0 && j == 1 && k == 2) ||
+        (i == 1 && j == 2 && k == 0) ||
+        (i == 2 && j == 0 && k == 1)) {
+        return +1.0;
+    }
+
+    return -1.0;
+}   // SU(3) Levi-Civita tensor
 
 
 // ===== accessor ===== //
@@ -71,9 +82,9 @@ inline std::pair<const std::vector<int>&, const std::vector<dcomplex>&> get_gm(G
 inline void validate_invariants_tables() {
     const auto count = static_cast<std::size_t>(Gamma::COUNT);
 
-    if (igm.size() != count) throw std::logic_error("igm size mismatch");
-    if (zgm.size() != count) throw std::logic_error("zgm size mismatch");
-    if (eps.size() != 6)     throw std::logic_error("eps size mismatch");
+    if (igm.size()      != count) throw std::logic_error("igm size mismatch");
+    if (zgm.size()      != count) throw std::logic_error("zgm size mismatch");
+    if (epstab.size()   != 6)     throw std::logic_error("eps size mismatch");
 }
 
 }   // namespace Invariants
