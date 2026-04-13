@@ -15,3 +15,6 @@ uca_lst.hal/*
 # And keep their README files
 !uca_lst/README
 !uca_lst.hal/README
+
+./run
+./run_debug
