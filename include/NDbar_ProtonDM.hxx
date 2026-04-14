@@ -154,21 +154,25 @@ dcomplex Eval_NDbar_ProtonDM_sub(const QIndexUtil::QuarkIndices& qi, QIndexUtil:
 
     dcomplex sum(0.0, 0.0);
 
+    // gamma matrices
     const auto& [icgm, zcgm] = Invariants::get_gm(Invariants::Gamma::C_gamma5);    // C*gamma5
+    const auto& igm_nu = Invariants::igm[nu];   // gamma5 index
+    const auto& zgm_nu = Invariants::zgm[nu];   // gamma5 vals
+
     for (const auto& P : perms) {
         QIndexUtil::apply_permutation(qi, P, qiperm); // qi --(P)--> qiperm
 
         if (qiperm.color(3) != qiperm.color(4)) continue;
-        if (qiperm.dirac(2) != alp) continue;
+        if (qiperm.dirac(2) != alp)             continue;
 
         const double Factor_eps = Invariants::eps(qiperm.color(0), qiperm.color(1), qiperm.color(2));
 
         const int alp0 = qiperm.dirac(0);
         const int alp3 = qiperm.dirac(3);
-        if (qiperm.dirac(1) != icgm[alp0]) continue;
-        if (qiperm.dirac(4) != Invariants::igm[nu][alp3]) continue;
+        if (qiperm.dirac(1) != icgm[alp0])      continue;
+        if (qiperm.dirac(4) != igm_nu[alp3])    continue;
 
-        sum += P.value * Factor_eps * zcgm[alp0] * Invariants::zgm[nu][alp3];
+        sum += P.value * Factor_eps * zcgm[alp0] * zgm_nu[alp3];
     }
 
     return sum;

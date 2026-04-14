@@ -81,6 +81,12 @@ dcomplex Eval_Jpsipi_Jpsipi_sub(const QIndexUtil::QuarkIndices& qi, QIndexUtil::
 
     dcomplex sum(0.0, 0.0);
 
+    // gamma matrices
+    const auto& igm_mu = Invariants::igm[mu];   // gamma_mu index
+    const auto& igm_nu = Invariants::igm[nu];   // gamma_nu index
+    const auto& zgm_mu = Invariants::zgm[mu];   // gamma_mu vals
+    const auto& zgm_nu = Invariants::zgm[nu];   // gamma_nu vals
+
     for (const auto& P : perms) {
         QIndexUtil::apply_permutation(qi, P, qiperm); // qi --(P)--> qiperm
 
@@ -92,10 +98,10 @@ dcomplex Eval_Jpsipi_Jpsipi_sub(const QIndexUtil::QuarkIndices& qi, QIndexUtil::
         const int a0 = qiperm.dirac(0);
         const int a2 = qiperm.dirac(2);
 
-        if (qiperm.dirac(1) != Invariants::igm[mu][a0]) continue;
-        if (qiperm.dirac(3) != Invariants::igm[nu][a2]) continue;
+        if (qiperm.dirac(1) != igm_mu[a0]) continue;
+        if (qiperm.dirac(3) != igm_nu[a2]) continue;
 
-        sum += P.value * Invariants::zgm[mu][a0] * Invariants::zgm[nu][a2];
+        sum += P.value * zgm_mu[a0] * zgm_nu[a2];
     }
 
     return sum;
