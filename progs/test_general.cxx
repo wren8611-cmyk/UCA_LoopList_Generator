@@ -1,13 +1,20 @@
+#include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include "Core/Permutation.hxx"
+#include "PermutationTables.hxx"
 
 #include "General/Channels.hxx"
 #include "General/Chi.hxx"
 #include "General/Flavor.hxx"
 #include "General/Ordering.hxx"
+#include "General/Perms.hxx"
+#include "General/WTensor.hxx"
 
 // Failed checks of the test that is currently running; reset by run().
 static int n_check_fail_current = 0;
@@ -184,6 +191,85 @@ static void test_hadron_validate() {
     CHECK(throws<std::invalid_argument>([] { Hadron::meson_ps("X", "Xxxx_", {d, cbar}, 0.0).validate(); }));                        // n = 0
 }
 
+// "31425" -> {2, 0, 3, 1, 4}
+static std::vector<int> P(const char* digits) {
+    std::vector<int> out;
+    for (const char* ch = digits; *ch != '\0'; ++ch) out.push_back(*ch - '1');
+    return out;
+}
+// Adds the values of rows with equal idx.
+static std::map<std::vector<int>, double> as_map(const std::vector<Permutation>& perms) {
+    std::map<std::vector<int>, double> out;
+    for (const Permutation& perm : perms) out[perm.idx] += perm.value;
+    return out;
+}
+// Same keys, |difference| < tol.
+static bool same_map(const std::map<std::vector<int>, double>& a, const std::map<std::vector<int>, double>& b, double tol) {
+    if (a.size() != b.size()) return false;
+    for (const auto& idx_value : a) {
+        const auto found = b.find(idx_value.first);
+        if (found == b.end()) return false;
+        if (!(std::abs(idx_value.second - found->second) < tol)) return false;
+    }
+    return true;
+}
+
+static void check_W_rows(const General::WTensor& W, const std::vector<General::WRow>& expected) {
+    CHECK(W.rows.size() == expected.size());
+    if (W.rows.size() != expected.size()) return;
+    for (std::size_t i_row = 0; i_row < expected.size(); ++i_row) {
+        CHECK(W.rows[i_row].ltilde == expected[i_row].ltilde);
+        CHECK(near(W.rows[i_row].coef, expected[i_row].coef, 1e-12));
+    }
+}
+
+static void test_W_rows() {
+    using namespace General;
+    const double a = 1.0 / std::sqrt(6.0);
+    const WTensor W_LcD0_LcD0 = make_W({LambdaC, Dbar0}, {LambdaC, Dbar0});
+    check_W_rows(W_LcD0_LcD0, { {P("12345"), +a}, {P("31245"), +a}, {P("23145"), -2 * a} });
+    check_W_rows(make_W({LambdaC, Dbar0}, {SigmaCPP, DM}), { {P("31425"), -1} });
+    check_W_rows(make_W({SigmaCPP, DM}, {LambdaC, Dbar0}), { {P("24135"), -a}, {P("12435"), -a}, {P("41235"), +2 * a} });
+    check_W_rows(make_W({SigmaCPP, DM}, {SigmaCPP, DM}), { {P("12345"), +1} });
+    check_W_rows(make_W({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}), { {P("12345"), +1} });
+    CHECK(to_string(W_LcD0_LcD0) == "+0.4082*{12345} +0.4082*{31245} -0.8165*{23145}");
+}
+
+static std::map<std::vector<int>, double> perms_map(const General::TwoHadronSink& sink, const General::TwoHadronSource& source) {
+    return as_map(General::make_perms(General::make_W(sink, source), sink));
+}
+
+static void test_perms_hidden_charm() {
+    using namespace General;
+    const double a = 1.0 / std::sqrt(6.0);
+    CHECK(same_map(perms_map({LambdaC, Dbar0}, {LambdaC, Dbar0}),
+                   { {P("12345"), +a}, {P("12435"), -a}, {P("31245"), +a}, {P("41235"), -a}, {P("23145"), -2 * a}, {P("24135"), +2 * a} }, 1e-12));
+    CHECK(same_map(perms_map({LambdaC, Dbar0}, {SigmaCPP, DM}),
+                   { {P("31425"), -1}, {P("41325"), +1} }, 1e-12));
+    CHECK(same_map(perms_map({SigmaCPP, DM}, {LambdaC, Dbar0}),
+                   { {P("24135"), -a}, {P("24315"), +a}, {P("12435"), -a}, {P("32415"), +a}, {P("41235"), +2 * a}, {P("43215"), -2 * a} }, 1e-12));
+    CHECK(same_map(perms_map({SigmaCPP, DM}, {SigmaCPP, DM}),
+                   { {P("12345"), +1}, {P("32145"), -1} }, 1e-12));
+    CHECK(same_map(perms_map({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}),
+                   { {P("12345"), +1}, {P("32145"), -1}, {P("12435"), -1}, {P("32415"), +1}, {P("42135"), +1}, {P("42315"), -1} }, 1e-12));
+}
+
+static void test_perms_existing_tables() {
+    using namespace General;
+    const std::vector<Permutation>* tables[6] = {
+        &PermutationTables::perms_protDm_protDm, &PermutationTables::perms_neuDbz_protDm,
+        &PermutationTables::perms_rhorho_rhorho, &PermutationTables::perms_Jpsipi_Jpsipi,
+        &PermutationTables::perms_ProtonProton_ProtonProton, &PermutationTables::perms_ProtonNeutron_ProtonNeutron };
+    const std::size_t expected_n_rows[6] = { 4, 4, 4, 1, 48, 36 };
+    for (std::size_t i_row = 0; i_row < 6; ++i_row) {
+        const Channel& ch = channels[i_row];
+        const std::vector<Permutation> perms = make_perms(make_W(ch.sink(), ch.source()), ch.sink());
+        CHECK(perms.size() == expected_n_rows[i_row]);
+        CHECK(tables[i_row]->size() == expected_n_rows[i_row]);
+        CHECK(same_map(as_map(perms), as_map(*tables[i_row]), 1e-12));
+    }
+}
+
 int main() {
     run("sign_of", test_sign_of);
     run("enumerate_G", test_enumerate_G);
@@ -195,6 +281,9 @@ int main() {
     run("kappa_and_slots", test_kappa_and_slots);
     run("uca_names", test_uca_names);
     run("hadron_validate", test_hadron_validate);
+    run("W_rows", test_W_rows);
+    run("perms_hidden_charm", test_perms_hidden_charm);
+    run("perms_existing_tables", test_perms_existing_tables);
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";
