@@ -1,8 +1,14 @@
 #include <algorithm>
 #include <cmath>
+#include <complex>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <optional>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -14,6 +20,7 @@
 #include "General/Channels.hxx"
 #include "General/Chi.hxx"
 #include "General/Flavor.hxx"
+#include "General/HalFormat.hxx"
 #include "General/Ordering.hxx"
 #include "General/Perms.hxx"
 #include "General/WTensor.hxx"
@@ -369,7 +376,145 @@ static void test_sparse_against_dense() {
     }
 }
 
-int main() {
+static LoopList small_list() {
+    LoopList list(4, 3, 4);
+    list.push_back({0, 1, 2, 3}, dcomplex(1.0, 0.0));
+    list.push_back({11, 0, 7, 5}, dcomplex(-0.5, 0.25));
+    list.push_back({4, 4, 10, 9}, dcomplex(0.0, -2.0));
+    return list;
+}
+// Adds the values of entries with equal idx.
+static std::map<std::vector<int>, std::complex<double>> list_as_map(const LoopList& list) {
+    std::map<std::vector<int>, std::complex<double>> out;
+    for (std::size_t k_elem = 0; k_elem < list.size(); ++k_elem) out[list.idx(k_elem)] += list.value(k_elem);
+    return out;
+}
+// Same set of idx tuples, |difference| <= tol (tol = 0 demands equal values).
+static bool same_list(const LoopList& a, const LoopList& b, double tol) {
+    if (a.nq() != b.nq()) return false;
+    const auto map_a = list_as_map(a);
+    const auto map_b = list_as_map(b);
+    if (map_a.size() != map_b.size()) return false;
+    for (const auto& idx_value : map_a) {
+        const auto found = map_b.find(idx_value.first);
+        if (found == map_b.end()) return false;
+        if (!(std::abs(idx_value.second - found->second) <= tol)) return false;
+    }
+    return true;
+}
+// Creates a new directory with a unique name under the system temporary directory.
+static std::filesystem::path make_temp_dir() {
+    std::random_device rd;
+    std::mt19937_64 rng((static_cast<std::uint64_t>(rd()) << 32) ^ rd());
+    for (int i_try = 0; i_try < 100; ++i_try) {
+        const std::filesystem::path dir = std::filesystem::temp_directory_path() / ("test_general_" + std::to_string(rng()));
+        if (std::filesystem::create_directory(dir)) return dir;
+    }
+    throw std::runtime_error("make_temp_dir: no unused name found under " + std::filesystem::temp_directory_path().string());
+}
+static std::vector<unsigned char> read_file(const std::string& path) {
+    std::ifstream is(path, std::ios::binary);
+    if (!is) throw std::runtime_error("read_file: cannot open " + path);
+    return std::vector<unsigned char>(std::istreambuf_iterator<char>(is), std::istreambuf_iterator<char>());
+}
+static void write_file(const std::string& path, const std::vector<unsigned char>& bytes) {
+    std::ofstream os(path, std::ios::binary);
+    os.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    if (!os) throw std::runtime_error("write_file: cannot write " + path);
+}
+
+static const unsigned char small_list_hal[80] = {
+    0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x7B, 0x44, 0x3F, 0x19,
+    0x3C, 0x1B, 0x0D, 0xCA, 0x00, 0x01, 0x02, 0x03, 0x0B, 0x00, 0x07, 0x05, 0x04, 0x04, 0x0A, 0x09,
+    0x3F, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0xBF, 0xE0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3F, 0xD0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+static void test_crc1() {
+    const unsigned char digits[] = { '1', '2', '3', '4', '5', '6', '7', '8', '9' };
+    CHECK(General::crc1(digits, 9) == 0xFC891918u);
+    CHECK(General::crc1(nullptr, 0) == 0x00000000u);
+}
+static void test_hal_bytes() {
+    General::HalCrc crc{};
+    const auto bytes = General::hal_bytes(small_list(), &crc);
+    CHECK(bytes.size() == 80 && std::equal(bytes.begin(), bytes.end(), small_list_hal));
+    CHECK(crc.idx == 0x7B443F19u && crc.coeff == 0x3C1B0DCAu);
+    const auto empty = General::hal_bytes(LoopList(6, 3, 4));
+    const unsigned char empty_expected[20] = { 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(empty.size() == 20 && std::equal(empty.begin(), empty.end(), empty_expected));
+}
+static void test_hal_roundtrip() {
+    const std::filesystem::path dir = make_temp_dir();
+
+    const std::string path = (dir / "small.hal").string();
+    General::save_hal(small_list(), path);
+    CHECK(std::filesystem::file_size(path) == 80);
+    CHECK(!std::filesystem::exists(path + ".tmp"));
+    const LoopList small_back = General::load_hal(path);
+    const LoopList small = small_list();
+    CHECK(small_back.nq() == 4 && small_back.nc() == General::nc && small_back.nd() == General::nd);
+    CHECK(small_back.size() == small.size());
+    if (small_back.size() == small.size())
+        for (std::size_t k_elem = 0; k_elem < small.size(); ++k_elem)
+            CHECK(small_back.idx(k_elem) == small.idx(k_elem) && small_back.value(k_elem) == small.value(k_elem));
+
+    LoopList built = build_row(3, 0, 0).list;
+    built.sort_by_idx_reverse_lex();
+    const std::string path_built = (dir / "built.hal").string();
+    General::save_hal(built, path_built);
+    CHECK(same_list(General::load_hal(path_built), built, 0.0));
+
+    const std::string path_empty = (dir / "empty.hal").string();
+    General::save_hal(LoopList(6, 3, 4), path_empty);
+    const LoopList empty_back = General::load_hal(path_empty);
+    CHECK(empty_back.size() == 0 && empty_back.nq() == 6);
+
+    std::filesystem::remove_all(dir);
+}
+static void test_hal_corrupted() {
+    const std::filesystem::path dir = make_temp_dir();
+
+    const std::string path = (dir / "small.hal").string();
+    General::save_hal(small_list(), path);
+    const std::vector<unsigned char> bytes = read_file(path);
+    CHECK(bytes.size() == 80);
+
+    std::vector<unsigned char> flipped = bytes;
+    flipped.at(25) ^= 0xFF;
+    const std::string path_flipped = (dir / "flipped.hal").string();
+    write_file(path_flipped, flipped);
+    CHECK(throws<std::runtime_error>([&] { General::load_hal(path_flipped); }));
+    try {
+        General::load_hal(path_flipped);
+    } catch (const std::runtime_error& e) {
+        CHECK(std::string(e.what()).find(path_flipped) != std::string::npos);
+    }
+
+    std::vector<unsigned char> truncated = bytes;
+    truncated.pop_back();
+    const std::string path_truncated = (dir / "truncated.hal").string();
+    write_file(path_truncated, truncated);
+    CHECK(throws<std::runtime_error>([&] { General::load_hal(path_truncated); }));
+
+    std::filesystem::remove_all(dir);
+}
+
+// Writes small_list() as <dir>/small.bin (LoopList::save_binary) and <dir>/small.hal (save_hal).
+static void write_small_list(const std::string& dir) {
+    small_list().save_binary(dir + "/small.bin");
+    General::save_hal(small_list(), dir + "/small.hal");
+}
+
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--write-small-list") {
+        write_small_list(argv[2]);
+        return 0;
+    }
+    if (argc != 1) {
+        std::cerr << "usage: " << argv[0] << " [--write-small-list <dir>]\n";
+        return 2;
+    }
     run("sign_of", test_sign_of);
     run("enumerate_G", test_enumerate_G);
     run("matching_orderings", test_matching_orderings);
@@ -386,6 +531,10 @@ int main() {
     run("element_counts", test_element_counts);
     run("build_stats", test_build_stats);
     run("sparse_against_dense", test_sparse_against_dense);
+    run("crc1", test_crc1);
+    run("hal_bytes", test_hal_bytes);
+    run("hal_roundtrip", test_hal_roundtrip);
+    run("hal_corrupted", test_hal_corrupted);
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";
