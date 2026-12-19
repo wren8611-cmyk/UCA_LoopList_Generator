@@ -18,3 +18,5 @@ uca_lst.hal/*
 
 ./run
 ./run_debug
+gen_lst_general
+test_general
