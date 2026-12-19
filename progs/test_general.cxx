@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "General/Chi.hxx"
 #include "General/Flavor.hxx"
 #include "General/Ordering.hxx"
 
@@ -94,10 +95,58 @@ static void test_matching_orderings() {
     CHECK(to_string(std::vector<Flavor>{u, dbar}) == "(u, dbar)");
 }
 
+static const General::ChiElement* find_cd(const std::vector<General::ChiElement>& v, const std::vector<int>& cd) {
+    for (const auto& elem : v)
+        if (elem.cd == cd) return &elem;
+    return nullptr;
+}
+
+static void test_chi_counts() {
+    using namespace General;
+    CHECK(chi_n_spin(ChiKind::baryon_Cg5) == 4 && chi_n_spin(ChiKind::meson_g5) == 1 && chi_n_spin(ChiKind::meson_gk) == 3);
+    for (int i_spin = 0; i_spin < 4; ++i_spin) CHECK(chi_nonzeros(ChiKind::baryon_Cg5, i_spin).size() == 24);
+    CHECK(chi_nonzeros(ChiKind::meson_g5, 0).size() == 12);
+    for (int i_spin = 0; i_spin < 3; ++i_spin) CHECK(chi_nonzeros(ChiKind::meson_gk, i_spin).size() == 12);
+}
+static void test_chi_elements() {
+    using namespace General;
+    const auto b = chi_nonzeros(ChiKind::baryon_Cg5, 2);
+    CHECK(find_cd(b, {0, 4, 8})  && find_cd(b, {0, 4, 8})->value  == dcomplex(+1, 0));
+    CHECK(find_cd(b, {4, 0, 8})  && find_cd(b, {4, 0, 8})->value  == dcomplex(+1, 0));
+    CHECK(find_cd(b, {3, 1, 8})  && find_cd(b, {3, 1, 8})->value  == dcomplex(-1, 0));
+    CHECK(find_cd(b, {8, 10, 6}) && find_cd(b, {8, 10, 6})->value == dcomplex(-1, 0));
+    CHECK(find_cd(b, {0, 4, 5}) == nullptr);
+    const auto ps = chi_nonzeros(ChiKind::meson_g5, 0);
+    CHECK(find_cd(ps, {1, 7})  && find_cd(ps, {1, 7})->value  == dcomplex(-1, 0));
+    CHECK(find_cd(ps, {11, 5}) && find_cd(ps, {11, 5})->value == dcomplex(-1, 0));
+    const auto g1 = chi_nonzeros(ChiKind::meson_gk, 0);
+    CHECK(find_cd(g1, {0, 9}) && find_cd(g1, {0, 9})->value == dcomplex(0, -1));
+    CHECK(find_cd(g1, {6, 3}) && find_cd(g1, {6, 3})->value == dcomplex(0, +1));
+    const auto g2 = chi_nonzeros(ChiKind::meson_gk, 1);
+    CHECK(find_cd(g2, {5, 8}) && find_cd(g2, {5, 8})->value == dcomplex(+1, 0));
+    const auto g3 = chi_nonzeros(ChiKind::meson_gk, 2);
+    CHECK(find_cd(g3, {10, 4}) && find_cd(g3, {10, 4})->value == dcomplex(0, -1));
+}
+static void test_chi_spin_labels() {
+    using namespace General;
+    CHECK(chi_spin_digits(ChiKind::baryon_Cg5, 3).spinor == "3" && chi_spin_digits(ChiKind::baryon_Cg5, 3).vector == "");
+    CHECK(chi_spin_digits(ChiKind::meson_g5, 0).spinor == "" && chi_spin_digits(ChiKind::meson_g5, 0).vector == "");
+    CHECK(chi_spin_digits(ChiKind::meson_gk, 2).spinor == "" && chi_spin_digits(ChiKind::meson_gk, 2).vector == "2");
+    CHECK(chi_spin_text(ChiKind::baryon_Cg5, 2) == "alp=2");
+    CHECK(chi_spin_text(ChiKind::meson_g5, 0) == "gamma_5");
+    CHECK(chi_spin_text(ChiKind::meson_gk, 0) == "gamma_1");
+    CHECK(throws<std::out_of_range>([] { chi_nonzeros(ChiKind::meson_g5, 1); }));
+    CHECK(throws<std::out_of_range>([] { chi_spin_digits(ChiKind::baryon_Cg5, 4); }));
+    CHECK(throws<std::out_of_range>([] { chi_spin_text(ChiKind::meson_gk, -1); }));
+}
+
 int main() {
     run("sign_of", test_sign_of);
     run("enumerate_G", test_enumerate_G);
     run("matching_orderings", test_matching_orderings);
+    run("chi_counts", test_chi_counts);
+    run("chi_elements", test_chi_elements);
+    run("chi_spin_labels", test_chi_spin_labels);
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";
