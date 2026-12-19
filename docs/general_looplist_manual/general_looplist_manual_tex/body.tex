@@ -1,0 +1,1950 @@
+\begin{hftitlepage}{Manual of the general loop-list generator \code{gen\_lst\_general}}
+\begin{itemize}
+\tightlist
+\item
+  Code: commit \code{b4818df} of the branch \code{general-listgen} of
+  this repository (2026-12-19)
+\item
+  Date of this document: 2026-12-19
+\end{itemize}
+\end{hftitlepage}
+
+\tableofcontents
+
+\setcounter{chapter}{-1}
+\chapter{About this document}\label{sec:0}
+
+\setcounter{section}{0}
+\section{Purpose and readers}\label{sec:0.1}
+
+This document describes the program \code{gen\_lst\_general} and the headers it is built from. The program writes the loop lists of two-hadron correlation functions in the file format that hadron\_force reads. A loop list is the list of the non-zero elements of the coefficient \(\mathcal C_{\lambda'}\) of \secref{3.1}{Section~3.1}{}, one list for each channel and each source spin.
+
+The document covers four subjects:
+
+\begin{itemize}
+\tightlist
+\item
+  the formulas that the code evaluates, and the function that evaluates each formula (\secref{3}{Chapter~3}{});
+\item
+  the tables of hadrons and channels, and how to edit them (\secref{4}{Chapter~4}{} and \secref{5}{Chapter~5}{});
+\item
+  the command line, the output and the conditions under which the program stops (\secref{6}{Chapter~6}{} and \secref{7}{Chapter~7}{});
+\item
+  the tests, the reference data and the places to edit for extensions (\secref{8}{Chapter~8}{} and \secref{9}{Chapter~9}{}).
+\end{itemize}
+
+The reader is assumed to know the HAL QCD method, the Wick contraction of quark fields, and the hadron blocks of hadron\_force.
+
+\setcounter{section}{1}
+\section{Code revision, paths and external material}\label{sec:0.2}
+
+The described code is commit \code{b4818df} (full hash \code{b4818df829b3d13ad767b4870613b48886799118}) of the branch \code{general-listgen} (\code{git log --oneline -1}). Line numbers in citations are those of this commit. Paths are relative to the root of the repository.
+
+The code consists of the following files:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{157.4pt}>{\raggedright\arraybackslash}p{272.5pt}@{}}
+\toprule
+\hfth{File} & \hfth{Content} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{File} & \hfth{Content} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{include/\cb{}General/\cb{}Flavor.\cbb{}hxx} & quark flavors \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Chi.\cbb{}hxx} & index packing, kinds of hadron operator, source coefficients \(\chi\) \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Ordering.\cbb{}hxx} & sign of a permutation, orderings, the group \(G\) \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Hadron.\cbb{}hxx} & the class \code{Hadron} and its checks \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx} & the hadron constants \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx} & sink and source pairs, the class \code{Channel} \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Channels.\cbb{}hxx} & the channel table \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}WTensor.\cbb{}hxx} & the source in slot order, \(W\) \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Perms.\cbb{}hxx} & the permutation table \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx} & the list elements \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx} & the file format and its checksums \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Generate.\cbb{}hxx} & paths, generation of one channel, \code{info.\cbb{}txt} \\
+\hfrowrule
+\code{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx} & the program \\
+\hfrowrule
+\code{progs/\cb{}test\_\cbb{}general.\cbb{}cxx} & the tests \\
+\hfrowrule
+\code{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh} & rebuild of the reference files of the legacy program \\
+\hfrowrule
+\code{Makefile} & the targets after the line that defines \code{CXXFLAGS\_\cbb{}GENERAL} \\
+\end{longtable}
+\end{hftable}
+
+The headers also use three files of \code{include/Core/}: \code{Invariants.hxx} (gamma matrices), \code{Permutation.hxx} and \code{LoopList.hxx}.
+
+Two external documents are cited by name and section number:
+
+\begin{itemize}
+\tightlist
+\item
+  the note \code{hidden\_\cbb{}charm\_\cbb{}operator\_\cbb{}nbs.\cbb{}tex}, ``Interpolating operators and NBS correlation functions for the hidden-charm meson-baryon sector'', cited as ``the note'';
+\item
+  the hadron\_force manual (Japanese), cited as ``the hadron\_force manual''.
+\end{itemize}
+
+The symbols of the note are used in this document. Files of hadron\_force are named relative to the hadron\_force tree.
+
+A section of one of these documents is cited as ``Sec.'' with its number, and an appendix as ``App.'' with its letter, for example ``the note, Sec.~7.2'', ``the note, App.~A'' and ``the hadron\_force manual, Sec.~7.4''. The words ``Section'' and ``Chapter'' followed by a number refer only to this document.
+
+\setcounter{section}{2}
+\section{Kinds of statement}\label{sec:0.3}
+
+Each statement carries a mark for its source.
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{144.6pt}>{\raggedright\arraybackslash}p{285.3pt}@{}}
+\toprule
+\hfth{Mark} & \hfth{Meaning} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Mark} & \hfth{Meaning} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+a citation \code{path:line} & read directly from those lines of the code \\
+\hfrowrule
+\hftag{code comment} & written only in a comment of the code; not confirmed in the
+implementation \\
+\hfrowrule
+\hftag{guess} & a guess of the writer of this document \\
+\hfrowrule
+\hftag{general knowledge} & a rule of C++, of POSIX or of a common definition that is not written in
+the code \\
+\hfrowrule
+(output of \code{command}) & read from the output of the command; \secref{0.4}{Section~0.4}{} gives
+the conditions of the runs \\
+\hfrowrule
+(script outside the repository) & read from the output of a short Python script that is not part of the
+repository; the sentence says what the script compared \\
+\hfrowrule
+(comparison by reading) & the writer of this document read the cited lines of the code and the
+cited place of an external document, and compared them entry by entry \\
+\hfrowrule
+``the note, Sec. N'' & written in the note \\
+\hfrowrule
+``the hadron\_force manual, Sec. N'' & written in that manual \\
+\end{longtable}
+\end{hftable}
+
+A citation that gives only a colon and line numbers refers to the file cited last in the same section.
+
+A paragraph without a mark defines notation or describes a procedure.
+
+\setcounter{section}{3}
+\section{Runs quoted in this document}\label{sec:0.4}
+
+All runs were made on 2026-12-19 at commit \code{b4818df}, on a machine where \code{g++} is GCC 16.2.0 (output of \code{g++ --version}). The executables were built with \code{make -B gen\_\cbb{}lst\_\cbb{}general test\_\cbb{}general}. The working tree had no modified tracked file. Therefore the \code{revision} line of every \code{info.txt} has no \code{-dirty} suffix (\secref{6.1}{Section~6.1}{}).
+
+Commands that write loop lists were run in an empty working directory outside the repository, with the relative output path \code{out} (\code{out4} for the run with a name given twice). The paths in the quoted output therefore start with \code{out/}.
+
+Long lines of quoted output are broken in this document. A continuation line starts with four spaces. The files and the terminal output have one line where this document has two.
+
+The runs are:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{324.0pt}>{\raggedright\arraybackslash}p{105.9pt}@{}}
+\toprule
+\hfth{Command} & \hfth{Quoted in} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Command} & \hfth{Quoted in} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{g++ --version} & \secref{0.4}{Section~0.4}{} \\
+\hfrowrule
+\code{make -B gen\_\cbb{}lst\_\cbb{}general test\_\cbb{}general} & \secref{6.1}{Section~6.1}{} \\
+\hfrowrule
+\code{make -n -W include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx general}
+and the same with \code{check} & \secref{4.6}{Section~4.6}{} \\
+\hfrowrule
+\code{make -n -W include/\cb{}General/\cb{}Channels.\cbb{}hxx general} & \secref{5.4}{Section~5.4}{} \\
+\hfrowrule
+\code{make check} & \secref{8.1}{Section~8.1}{} \\
+\hfrowrule
+\code{./\cb{}test\_\cbb{}general --legacy-dir uca\_\cbb{}lst --hf-dir <dir>}
+with the hadron\_force directory of \secref{8.5}{Section~8.5}{} & \secref{8.1}{Section~8.1}{} \\
+\hfrowrule
+\code{./\cb{}test\_\cbb{}general --write-small-list <dir>} with a
+missing \code{<dir>} & \secref{8.2}{Section~8.2}{} \\
+\hfrowrule
+\code{./\cb{}gen\_\cbb{}lst\_\cbb{}general},
+\code{./\cb{}gen\_\cbb{}lst\_\cbb{}general --list} and the error cases
+of \secref{6.5}{Section~6.5}{} & \secref{5}{Chapter~5}{}, \secref{6}{Chapter~6}{} \\
+\hfrowrule
+\code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out4} with one name given
+twice & \secref{6.2}{Section~6.2}{} \\
+\hfrowrule
+\code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out} & \secref{3.7}{Section~3.7}{}, \secref{7}{Chapter~7}{} \\
+\hfrowrule
+\code{bash progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh <outdir>},
+and \code{diff -rq uca\_\cbb{}lst <outdir>} & \secref{8.4}{Section~8.4}{} \\
+\hfrowrule
+\code{ls} of a directory of hadron\_force & \secref{8.5}{Section~8.5}{} \\
+\hfrowrule
+the command of \secref{8.6}{Section~8.6}{}, and \code{xxd} of the file
+\code{small.\cbb{}hal} & \secref{8.6}{Section~8.6}{} \\
+\end{longtable}
+\end{hftable}
+
+The directory \code{uca\_lst/} in these runs is not tracked by git\srcgroup{\src[.gitignore:8]{.\cbb{}gitignore\cbc{}:8}}. It held the 52 files of the legacy program, the same files that the procedure of \secref{8.4}{Section~8.4}{} rebuilds (output of \code{diff -rq uca\_\cbb{}lst <outdir>}).
+
+\setcounter{section}{4}
+\section{Rebuilding the PDF}\label{sec:0.5}
+
+The PDF is made from \code{docs/\cb{}general\_\cbb{}looplist\_\cbb{}manual/\cb{}general\_\cbb{}looplist\_\cbb{}manual.\cbb{}md} by the scripts in \code{docs/\cb{}general\_\cbb{}looplist\_\cbb{}manual/\cb{}general\_\cbb{}looplist\_\cbb{}manual\_\cbb{}tex/}. The rules for writing the Markdown are in \code{MD\_CONVENTIONS.md} of that directory.
+
+\begin{enumerate}
+\tightlist
+\item
+  From the root of the repository, run \code{bash docs/\cb{}general\_\cbb{}looplist\_\cbb{}manual/\cb{}general\_\cbb{}looplist\_\cbb{}manual\_\cbb{}tex/\cb{}build.\cbb{}sh}.
+\item
+  Read the PDF \code{general\_\cbb{}looplist\_\cbb{}manual.\cbb{}pdf} in the directory of the scripts.
+\end{enumerate}
+
+The default build puts no links on the source citations and writes no absolute path into the PDF. With \code{HF\_VSCODE\_LINKS=1}, every resolved citation becomes a link to the file on the building machine. That PDF contains the absolute path of the repository and is not to be committed.
+
+\setcounter{chapter}{0}
+\chapter{Notation}\label{sec:1}
+
+\setcounter{section}{0}
+\section{Indices and their packing}\label{sec:1.1}
+
+Indices are numbered from 1 in formulas, as in the note. The code numbers them from 0. The column ``Code'' of the tables gives the correspondence.
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{68.5pt}>{\raggedright\arraybackslash}p{212.7pt}>{\raggedright\arraybackslash}p{138.7pt}@{}}
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\(a\), \(\alpha\) & color index \(a=0,1,2\) and Dirac index \(\alpha=0,\dots,3\) of a quark
+field & \code{color}, \code{dirac} \\
+\hfrowrule
+\(\xi=(a,\alpha)\) & color-spin index; a primed index \(\xi'\) belongs to the source, an
+unprimed index to the sink (the note, Sec.~2) &  \\
+\hfrowrule
+\(n_c\), \(n_d\) & \(n_c=3\), \(n_d=4\) & \code{nc}, \code{nd}
+\srcgroupinline{\src[include/General/Chi.hxx:18]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:18}} \\
+\hfrowrule
+\(d_{\rm cd}\) & \(d_{\rm cd}=n_c n_d=12\) & \code{dim}
+\srcgroupinline{\src[include/General/Chi.hxx:18]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:18}} \\
+\hfrowrule
+\({\rm cd}(\xi)\) & packed index \({\rm cd}(\xi)=a+n_c\,\alpha\), \(0\le{\rm cd}<12\) & \code{cd = color + nc*dirac}
+\srcgroupinline{\src[include/General/Chi.hxx:17]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:17}} \\
+\end{longtable}
+\end{hftable}
+
+The packed index is the form in which a loop list stores each \(\xi'\). hadron\_force unpacks it as \(a'={\rm cd}\bmod 3\) and \(\alpha'=\lfloor{\rm cd}/3\rfloor\) (the hadron\_force manual, Sec.~7.7).
+
+\setcounter{section}{1}
+\section{Hadrons, slots and operator terms}\label{sec:1.2}
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{92.2pt}>{\raggedright\arraybackslash}p{184.5pt}>{\raggedright\arraybackslash}p{143.1pt}@{}}
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\(H_1\), \(H_2\) & the two sink hadrons; the sink operator is \(O=H_1H_2\) & \code{TwoHadronSink::\cbb{}h1()}, \code{h2()} \\
+\hfrowrule
+\(H'_1\), \(H'_2\) & the two source hadrons & \code{TwoHadronSource::\cbb{}h1()}, \code{h2()} \\
+\hfrowrule
+\(m_h\) & number of slots of \(H_h\) (\(h=1,2\)): 3 for a baryon, 2 for a meson & \code{Hadron::\cbb{}slots().\cbb{}size()} \\
+\hfrowrule
+\(n_q\) & \(n_q=m_1+m_2\), the number of source indices
+\(\xi'_1,\dots,\xi'_{n_q}\) of one list element & \code{nq} \\
+\hfrowrule
+slot \(i\) & position \(i\) (\(1\le i\le n_q\)) of the source index \(\xi'_i\) in the
+product of the two sink blocks; the slots of \(H_1\) come first & index \code{i-1} of \code{LoopList::\cbb{}idx(\cbb{}k)} \\
+\hfrowrule
+\(f_i\) & flavor of slot \(i\), named by the constituent of the sink hadron:
+\code{u}, \code{d}, \code{s}, \code{c} for quarks, \code{ubar},
+\code{dbar}, \code{sbar}, \code{cbar} for antiquarks & \code{TwoHadronSink::\cbb{}slots()[i-1]}
+\srcgroupinline{\src[include/General/TwoHadron.hxx:24]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:24\hfhyph{}29}} \\
+\hfrowrule
+\(n_{H}\) & prefactor of the block of hadron \(H\), defined in
+\secref{3.3}{Section~3.3}{} & \code{Hadron::\cbb{}n()} \\
+\hfrowrule
+\(c\), \(q_j\) & coefficient of one term of a source operator, and flavor of the source
+field with index \(\xi'_j\) in that term, written like \(f_i\) & \code{OperatorTerm::\cbb{}coef\_},
+\code{OperatorTerm::\cbb{}flavors\_\cbb{}[j-1]}
+\srcgroupinline{\src[include/General/Hadron.hxx:19]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:19\hfhyph{}23}} \\
+\hfrowrule
+\(\lambda'=(\lambda'_1,\lambda'_2)\) & source spin index; \(\lambda'_h=\alpha'\) for a baryon,
+\(\lambda'_h=k'\) (\(k'=1,2,3\)) for a vector meson, no index for a
+pseudoscalar meson & \code{i\_\cbb{}spin1}, \code{i\_\cbb{}spin2} \\
+\hfrowrule
+\code{i\_\cbb{}spin} & the integer that labels \(\lambda'_h\): \code{i\_\cbb{}spin}
+\(=\alpha'\) for \code{baryon\_\cbb{}Cg5}, \code{i\_\cbb{}spin}
+\(=k'-1\) for \code{meson\_\cbb{}gk}, \code{i\_\cbb{}spin} \(=0\) for
+\code{meson\_\cbb{}g5} & \srcgroupinline{\src[include/General/Chi.hxx:36]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:36}\srcsep \src[include/General/Chi.hxx:63]{:63\hfhyph{}65}\srcsep \src[include/General/Chi.hxx:79]{:79}} \\
+\end{longtable}
+\end{hftable}
+
+The flavor names are the enumerators of \code{Flavor}\srcgroup{\src[include/General/Flavor.hxx:9]{include/\cb{}General/\cb{}Flavor.\cbb{}hxx\cbc{}:9}}. The function \code{is\_antiquark} is true for the four antiquark names\srcgroup{\src[include/General/Flavor.hxx:14]{include/\cb{}General/\cb{}Flavor.\cbb{}hxx\cbc{}:14\hfhyph{}16}}.
+
+\setcounter{section}{2}
+\section{Orderings, signs and permutations}\label{sec:1.3}
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{82.5pt}>{\raggedright\arraybackslash}p{182.5pt}>{\raggedright\arraybackslash}p{154.8pt}@{}}
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\({\rm sgn}(\sigma)\) & sign of a permutation \(\sigma\) of \(1,\dots,N\): \((-1)^{\nu}\), with
+\(\nu\) the number of pairs \(j<k\) with \(\sigma_j>\sigma_k\) & \code{sign\_\cbb{}of}
+\srcgroupinline{\src[include/General/Ordering.hxx:13]{include/\cb{}General/\cb{}Ordering.\cbb{}hxx\cbc{}:13\hfhyph{}19}} \\
+\hfrowrule
+\(\tilde\ell\) & an ordering of \(1,\dots,n_q\) with \(f_{\tilde\ell_j}=q_j\) for all
+\(j\), for one source term & \code{WRow::\cbb{}ltilde}, with \code{ltilde[j-1]} \(=\tilde\ell_j-1\) \\
+\hfrowrule
+\(\ell\) & the inverse of \(\tilde\ell\); it satisfies \(q_{\ell_i}=f_i\), the
+condition of the note, App.~A & not stored \\
+\hfrowrule
+\(G\) & the group of the permutations \(\pi\) of the slots with
+\(f_{\pi(i)}=f_i\) for all \(i\) & \code{enumerate\_\cbb{}G(\cbb{}sink.\cbb{}slots())}
+\srcgroupinline{\src[include/General/Ordering.hxx:42]{include/\cb{}General/\cb{}Ordering.\cbb{}hxx\cbc{}:42\hfhyph{}44}} \\
+\hfrowrule
+\(G_H\) & the group of the permutations of the slots of hadron \(H\) alone that
+preserve its slot flavors & \code{Hadron::\cbb{}G()}; \(\lvert G_H\rvert\) is
+\code{Hadron::\cbb{}size\_\cbb{}G()}
+\srcgroupinline{\src[include/General/Hadron.hxx:53]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:53\hfhyph{}54}} \\
+\hfrowrule
+\(\kappa\) & \(\kappa=1/(n_{H_1}\lvert G_{H_1}\rvert\,n_{H_2}\lvert G_{H_2}\rvert)\) & \code{TwoHadronSink::\cbb{}kappa()}
+\srcgroupinline{\src[include/General/TwoHadron.hxx:30]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:30\hfhyph{}33}} \\
+\hfrowrule
+\(p\) & the ordering \(p_j=\pi(\tilde\ell_j)\), for one row of \(W\) and one
+\(\pi\in G\) & \code{Permutation::\cbb{}idx}, with \code{idx[j-1]} \(=p_j-1\) \\
+\hfrowrule
+\(v\) & the weight of one ordering \(p\):
+\(v=\kappa\,c\,{\rm sgn}(\tilde\ell)\,{\rm sgn}(\pi)\) & \code{Permutation::\cbb{}value} \\
+\end{longtable}
+\end{hftable}
+
+The struct \code{Permutation} has the members \code{idx} and \code{value}\srcgroup{\src[include/Core/Permutation.hxx:8]{include/\cb{}Core/\cb{}Permutation.\cbb{}hxx\cbc{}:8\hfhyph{}10}}. Its comment states the convention \code{out[i] = in[idx[i]]} {\hftagcolor (code comment: \src[include/Core/Permutation.hxx:9]{include/\cb{}Core/\cb{}Permutation.\cbb{}hxx\cbc{}:9})}. In this code, \code{out} is the tuple \(\eta\) of packed indices in the order of the source operator, and \code{in} is the list element \(\xi'\) (\secref{3.6}{Section~3.6}{}). The relation is \(\eta_j=\xi'_{p_j}\).
+
+\setcounter{section}{3}
+\section{Coefficients and lists}\label{sec:1.4}
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{79.7pt}>{\raggedright\arraybackslash}p{171.2pt}>{\raggedright\arraybackslash}p{168.9pt}@{}}
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Symbol} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\(\chi_{\lambda'}\) & color-spin coefficient of the source operator, defined in
+\secref{3.2}{Section~3.2}{} & \code{chi\_\cbb{}nonzeros} \\
+\hfrowrule
+\(W_{\lambda'}\) & source coefficient in slot order, defined in \secref{3.4}{Section~3.4}{} & \code{WTensor} \\
+\hfrowrule
+\(\{s_1s_2\cdots s_{n_q}\}\) & \(\chi_{\lambda'}(\xi'_{s_1},\xi'_{s_2},\dots,\xi'_{s_{n_q}})\) for an
+ordering \(s\) of \(1,\dots,n_q\) (the note, Sec.~7.1) & in a row printed by \code{to\_\cbb{}string(\cbb{}const WTensor\&)}, the
+digits are \(\tilde\ell_1\cdots\tilde\ell_{n_q}\)
+(\secref{3.4}{Section~3.4}{}) \\
+\hfrowrule
+\(\mathcal C_{\lambda'}\) & coefficient of the product of the sink blocks, defined in
+\secref{3.5}{Section~3.5}{} & \code{LoopList::\cbb{}value(\cbb{}k)} \\
+\hfrowrule
+\code{eps\_\cbb{}coef} & \(10^{-12}\); an element with \(\lvert\mathcal C_{\lambda'}\rvert\)
+below this value is not written & \srcgroupinline{\src[include/General/BuildLoopList.hxx:21]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:21}} \\
+\end{longtable}
+\end{hftable}
+
+\setcounter{section}{4}
+\section{Names of channels and files}\label{sec:1.5}
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{54.4pt}>{\raggedright\arraybackslash}p{207.2pt}>{\raggedright\arraybackslash}p{158.3pt}@{}}
+\toprule
+\hfth{Name} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Name} & \hfth{Definition} & \hfth{Code} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{abbr} & five-character name of a hadron, used in channel names & \code{Hadron::\cbb{}abbr()} \\
+\hfrowrule
+\(K_{\rm uca}\) & name of a channel; the list directory is
+\code{loop.<K\_\cbb{}uca>.\cbb{}lst} & \code{Channel::\cbb{}uca\_\cbb{}name()} (\secref{5.2}{Section~5.2}{}) \\
+\hfrowrule
+\code{spin\_\cbb{}str} & the digits after \code{loop\_\cbb{}lst.} in a file name
+(\secref{7.2}{Section~7.2}{}) & \code{spin\_\cbb{}str} \\
+\hfrowrule
+\code{opath} & the output directory given on the command line & \code{opath} \\
+\end{longtable}
+\end{hftable}
+
+\setcounter{chapter}{1}
+\chapter{Overview and scope}\label{sec:2}
+
+\setcounter{section}{0}
+\section{What the program computes}\label{sec:2.1}
+
+For each row of the channel table, the program computes the coefficient \(\mathcal C_{\lambda'}\) of \secref{3.5}{Section~3.5}{} for every source spin \(\lambda'\). It writes the non-zero elements of \(\mathcal C_{\lambda'}\) as one file per \(\lambda'\), in the format that hadron\_force reads (\secref{7}{Chapter~7}{}). It also writes one file \code{info.txt} per channel with the inputs and the results of the computation (\secref{7.4}{Section~7.4}{}).
+
+The program has no input file. The hadrons are constants in \code{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx} (\secref{4}{Chapter~4}{}). The channels are rows of \code{include/\cb{}General/\cb{}Channels.\cbb{}hxx} (\secref{5}{Chapter~5}{}). The command line selects the output directory and, optionally, a subset of the rows (\secref{6.2}{Section~6.2}{}).
+
+The coefficients do not depend on a gauge configuration. The program does not read propagators.
+
+\setcounter{section}{1}
+\section{Kinds of hadron operator}\label{sec:2.2}
+
+The enumeration \code{ChiKind} has three values\srcgroup{\src[include/General/Chi.hxx:20]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:20}}. Each value fixes the color-spin structure of the source operator of one hadron, the number of source spins, and the digits that the spin adds to a file name.
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{49.8pt}>{\raggedright\arraybackslash}p{88.0pt}>{\raggedright\arraybackslash}p{72.2pt}>{\raggedright\arraybackslash}p{110.9pt}>{\raggedright\arraybackslash}p{78.9pt}@{}}
+\toprule
+\hfth{\code{ChiKind}} & \hfth{Hadron} & \hfth{Number of \code{i\_\cbb{}spin}} & \hfth{Source coefficient (\secref{3.2}{Section~3.2}{})} & \hfth{Digits in \code{spin\_\cbb{}str}} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{\code{ChiKind}} & \hfth{Hadron} & \hfth{Number of \code{i\_\cbb{}spin}} & \hfth{Source coefficient (\secref{3.2}{Section~3.2}{})} & \hfth{Digits in \code{spin\_\cbb{}str}} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{baryon\_\cbb{}Cg5} & spin-1/2 baryon with \(C\gamma_5\) & 4 & \(\epsilon\,(C\gamma_5)\,\delta_{\alpha'_3\alpha'}\) & one spinor digit \(\alpha'\) \\
+\hfrowrule
+\code{meson\_\cbb{}g5} & pseudoscalar meson & 1 & \(\delta\,(\gamma_5)\) & none \\
+\hfrowrule
+\code{meson\_\cbb{}gk} & vector meson & 3 & \(\delta\,(\gamma_{k'})\) & one vector digit \(k'-1\) \\
+\end{longtable}
+\end{hftable}
+
+The function \code{chi\_n\_spin} returns the number of values of \code{i\_spin}\srcgroup{\src[include/General/Chi.hxx:33]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:33\hfhyph{}41}}. The function \code{chi\_spin\_digits} returns the digits\srcgroup{\src[include/General/Chi.hxx:92]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:92\hfhyph{}101}}. A \code{Hadron} gets its \code{ChiKind} from the function that creates it: \code{Hadron::baryon} gives \code{baryon\_Cg5}, \code{Hadron::meson\_ps} gives \code{meson\_g5}, and \code{Hadron::meson\_vec} gives \code{meson\_gk}\srcgroup{\src[include/General/Hadron.hxx:29]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:29\hfhyph{}43}}.
+
+\setcounter{section}{2}
+\section{Hadrons and channels in the tables}\label{sec:2.3}
+
+The catalog defines 4 baryons and 7 mesons\srcgroup{\src[include/General/HadronCatalog.hxx:17]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:17\hfhyph{}30}}. \secref{4}{Chapter~4}{} lists them.
+
+The channel table has 16 rows\srcgroup{\src[include/General/Channels.hxx:12]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:12\hfhyph{}30}}. \secref{5}{Chapter~5}{} lists them. The rows are:
+
+\begin{itemize}
+\tightlist
+\item
+  six channels that the legacy program \code{gen\_lst} also writes: \code{Proton DM <- Proton DM}, \code{Neutron Dbar0 <- Proton DM}, \code{rho rho <- rho rho}, \code{Jpsi pi <- Jpsi pi}, \code{Proton Proton <- Proton Proton}, \code{Proton Neutron <- Proton Neutron} (sink on the left, source on the right);
+\item
+  ten hidden-charm channels with LambdaC or SigmaCPP and one of Dbar0, DM, Dstarbar0, DstarM.
+\end{itemize}
+
+\setcounter{section}{3}
+\section{What the code does not treat}\label{sec:2.4}
+
+\begin{itemize}
+\tightlist
+\item
+  Quark annihilation is not treated. Every contraction connects each sink slot with a source field of the same flavor (\secref{3.5}{Section~3.5}{}). The note makes this assumption for the hidden-charm channels (the note, Sec.~1, assumption 2). A source term whose flavors are not a rearrangement of the sink slot flavors gives no contribution (\secref{3.4}{Section~3.4}{}).
+\item
+  Spin-3/2 baryons are not included. \code{ChiKind} has no value for them (\secref{2.2}{Section~2.2}{}). \secref{9}{Chapter~9}{} lists what an extension needs.
+\item
+  Only the full form of a list is produced: every non-zero element of \(\mathcal C_{\lambda'}\) is written. The key \code{list\_form} of \code{info.txt} has the value \code{full}\srcgroup{\src[include/General/Generate.hxx:164]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:164}}. The compressed form of \secref{9.3}{Section~9.3}{} is not produced.
+\item
+  The program writes only into the directory \code{spinor\_rela}\srcgroup{\src[include/General/Generate.hxx:45]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:45\hfhyph{}48}}. hadron\_force reads this directory for the relativistic source and \code{spinor\_nonrela} for the non-relativistic source (the hadron\_force manual, Sec.~7.7). The directory \code{spinor\_nonrela} is not written.
+\end{itemize}
+
+\setcounter{section}{4}
+\section{\texorpdfstring{Relation to the legacy program \code{gen\_lst}}{Relation to the legacy program gen\_lst}}\label{sec:2.5}
+
+The repository also contains the legacy program \code{progs/gen\_lst.cxx}. It writes its files into \code{uca\_lst/}\srcgroup{\src[progs/gen_lst.cxx:21]{progs/\cb{}gen\_\cbb{}lst.\cbb{}cxx\cbc{}:21\hfhyph{}24}}. The test \code{against\_\cbb{}legacy\_\cbb{}files} reads 52 files of six channels from such a directory\srcgroup{\src[progs/test_general.cxx:743]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:743\hfhyph{}748}\srcsep \src[progs/test_general.cxx:767]{:767}}. Its files use the format of \code{LoopList::\cbb{}save\_\cbb{}binary}: a header with the bytes \code{LOOPLST} and the version 2, then 32-bit indices and two doubles per element, in the byte order of the machine\srcgroup{\src[include/Core/LoopList.hxx:193]{include/\cb{}Core/\cb{}LoopList.\cbb{}hxx\cbc{}:193\hfhyph{}229}}. The legacy code needs OpenMP and boost\srcgroup{\src[progs/gen_lst.cxx:1]{progs/\cb{}gen\_\cbb{}lst.\cbb{}cxx\cbc{}:1}\srcsep \src[include/LoadCore.hxx:8]{include/\cb{}LoadCore.\cbb{}hxx\cbc{}:8}}.
+
+The general generator differs in four points:
+
+\begin{itemize}
+\tightlist
+\item
+  it writes the format of hadron\_force directly, with the directory layout of hadron\_force (\secref{7}{Chapter~7}{});
+\item
+  its channels are rows of a table, and its permutation tables are computed by a general rule (\secref{3}{Chapter~3}{}), whereas the legacy code takes them from \code{include/\cb{}PermutationTables.\cbb{}hxx};
+\item
+  it needs a C++17 compiler and no other library, and the flags in \code{CXXFLAGS\_GENERAL} contain no OpenMP option\srcgroup{\src[Makefile:20]{Makefile\cbc{}:20}};
+\item
+  it writes \code{info.txt} with the inputs and the code revision.
+\end{itemize}
+
+For the six common channels, the lists of the two programs agree within \(10^{-12}\) in every coefficient (output of \code{./\cb{}test\_\cbb{}general --legacy-dir uca\_\cbb{}lst --hf-dir <dir>}). Here \code{uca\_lst/} is the untracked directory of \secref{0.4}{Section~0.4}{}. The test \code{against\_\cbb{}legacy\_\cbb{}files} makes this comparison (\secref{8.4}{Section~8.4}{}).
+
+\setcounter{chapter}{2}
+\chapter{Formulas}\label{sec:3}
+
+The chapter goes from the correlation function to the list element. Each formula is tied to the function that evaluates it. The note derives the rule for one baryon and one meson (the note, App.~A). The code evaluates the form given here for any two hadrons of the catalog.
+
+\setcounter{section}{0}
+\section{\texorpdfstring{The coefficient \(\mathcal C_{\lambda'}\)}{The coefficient \textbackslash{}mathcal C\_λ'}}\label{sec:3.1}
+
+The note writes each correlation function as a sum over the source indices (the note, Sec.~7):
+
+\hfdisplay{F[O\,\bar O']=\sum_{\xi'}\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})\,\bigl(1\cdots m_1\,\big|\,m_1{+}1\cdots n_q\bigr)}
+
+Here \((1\cdots m_1|m_1{+}1\cdots n_q)\) is the product of the sink block of \(H_1\) with the arguments \((\xi'_1,\dots,\xi'_{m_1})\) and the sink block of \(H_2\) with the arguments \((\xi'_{m_1+1},\dots,\xi'_{n_q})\), summed over the sink positions as in the note, Sec.~7. The sum \(\sum_{\xi'}\) runs over all \(\xi'_1,\dots,\xi'_{n_q}\). The coefficient \(\mathcal C_{\lambda'}\) does not depend on the gauge configuration. A loop list is the list of its non-zero elements for one \(\lambda'\).
+
+\setcounter{section}{1}
+\section{\texorpdfstring{Source coefficient \(\chi_{\lambda'}\)}{Source coefficient χ\_λ'}}\label{sec:3.2}
+
+The source coefficient of the pair is the product of one coefficient per source hadron:
+
+\hfdisplay{\chi_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\chi^{H'_1}_{\lambda'_1}(\xi'_1,\dots,\xi'_{m_1})\;\chi^{H'_2}_{\lambda'_2}(\xi'_{m_1+1},\dots,\xi'_{n_q})}
+
+The product is formed in \code{build\_looplist} as \code{e1.value * e2.value} over pairs of non-zero elements of the two factors\srcgroup{\src[include/General/BuildLoopList.hxx:61]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:61\hfhyph{}65}}. The function \code{chi\_\cbb{}nonzeros(\cbb{}kind,\cbb{} i\_\cbb{}spin)} returns the non-zero elements of one factor as pairs (packed indices, value)\srcgroup{\src[include/General/Chi.hxx:51]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:51\hfhyph{}90}}. The factors are:
+
+\hfdisplay{\chi^{\rm baryon\_Cg5}_{\alpha'}(\xi'_1,\xi'_2,\xi'_3)=\epsilon_{a'_1a'_2a'_3}\,(C\gamma_5)_{\alpha'_1\alpha'_2}\,\delta_{\alpha'_3\alpha'}}
+
+\hfdisplay{\chi^{\rm meson\_g5}(\xi'_1,\xi'_2)=\delta_{a'_1a'_2}\,(\gamma_5)_{\alpha'_1\alpha'_2},\qquad \chi^{\rm meson\_gk}_{k'}(\xi'_1,\xi'_2)=\delta_{a'_1a'_2}\,(\gamma_{k'})_{\alpha'_1\alpha'_2}}
+
+The baryon factor is the note\textquotesingle s coefficient of the baryon (the note, Sec.~7). The meson factors are the note\textquotesingle s \(\delta_{a'_4a'_5}(\Gamma')_{\alpha'_4\alpha'_5}\) with the quark slot first and the antiquark slot second. Here \(\Gamma'=\gamma_5\) for \code{meson\_g5} and \(\Gamma'=\gamma_{k'}\) for \code{meson\_gk} (the note, Sec.~7).
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{120.4pt}>{\raggedright\arraybackslash}p{165.6pt}>{\raggedright\arraybackslash}p{133.8pt}@{}}
+\toprule
+\hfth{Quantity} & \hfth{Code} & \hfth{Lines} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Quantity} & \hfth{Code} & \hfth{Lines} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\(\epsilon_{a'_1a'_2a'_3}\) & \code{Invariants::\cbb{}eps(\cbb{}a1,\cbb{} a2,\cbb{} a3)} & \src[include/General/Chi.hxx:61]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:61},
+\src[include/Core/Invariants.hxx:56]{include/\cb{}Core/\cb{}Invariants.\cbb{}hxx\cbc{}:56\hfhyph{}66} \\
+\hfrowrule
+\((C\gamma_5)_{\alpha'_1\alpha'_2}\) & \code{zgm[C\_\cbb{}gamma5]\cbb{}[alp1]} with
+\code{alp2 = igm[C\_\cbb{}gamma5]\cbb{}[alp1]} & \src[include/General/Chi.hxx:63]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:63\hfhyph{}66} \\
+\hfrowrule
+\(\delta_{\alpha'_3\alpha'}\) & third packed index \code{a3 + nc * i\_\cbb{}spin} & \src[include/General/Chi.hxx:65]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:65} \\
+\hfrowrule
+\((\Gamma')_{\alpha'_1\alpha'_2}\) for a meson & \code{zgm[g]\cbb{}[alp4]} with \code{alp3 = igm[g]\cbb{}[alp4]}; the
+element is \code{\{a + nc*alp4,\cbb{} a + nc*alp3\}} & \src[include/General/Chi.hxx:84]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:84\hfhyph{}88} \\
+\hfrowrule
+\(\gamma_{k'}\), \(k'=\) \code{i\_\cbb{}spin} \(+1\) & \code{g = gamma1 + i\_\cbb{}spin} & \src[include/General/Chi.hxx:79]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:79} \\
+\end{longtable}
+\end{hftable}
+
+Each gamma matrix is stored as one non-zero column per row: \(\Gamma_{\alpha,\beta}\) is \code{zgm[g][alpha]} for \(\beta=\) \code{igm[g][alpha]} and zero otherwise\srcgroup{\src[include/Core/Invariants.hxx:25]{include/\cb{}Core/\cb{}Invariants.\cbb{}hxx\cbc{}:25\hfhyph{}45}}. The entries of the tables for \(\gamma_1,\dots,\gamma_5\) and \(C\gamma_5\) agree with the Dirac representation and with \(C\gamma_5\) of the note, Sec.~2 (comparison by reading). A \code{static\_assert} requires \code{gamma1}, \code{gamma2}, \code{gamma3} to be consecutive in \code{Invariants::Gamma}\srcgroup{\src[include/General/Chi.hxx:76]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:76\hfhyph{}78}}.
+
+The number of non-zero elements is 24 for \code{baryon\_Cg5} (6 color orders times 4 values of \(\alpha'_1\)) and 12 for each meson kind (3 colors times 4 values of \(\alpha'_1\)) (test \code{chi\_counts}, \src[progs/test_general.cxx:124]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:124\hfhyph{}130}).
+
+\setcounter{section}{2}
+\section{\texorpdfstring{Slots and the prefactor \(n_H\)}{Slots and the prefactor n\_H}}\label{sec:3.3}
+
+The prefactor \(n_H\) of hadron \(H\) is defined by its sink block {\hftagcolor (code comment: \src[include/General/HadronCatalog.hxx:13]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:13\hfhyph{}14})}. For a baryon with slot flavors \((f_1,f_2,f_3)\), the relation is
+
+\hfdisplay{\mathcal B^{H}(x;\xi'_1,\xi'_2,\xi'_3)=n_H\,\bigl\langle H(x)\,\bar f_3(\xi'_3)\,\bar f_2(\xi'_2)\,\bar f_1(\xi'_1)\bigr\rangle_F}
+
+For a meson with slot flavors \((f_1,f_2)\), the slot \(f_1\) is a quark flavor and the slot \(f_2\) is the antiquark of the quark flavor \(\hat f_2\). The relation is
+
+\hfdisplay{\mathcal B^{H}(x;\xi'_1,\xi'_2)=n_H\,\bigl\langle H(x)\,\bar f_1(\xi'_1)\,\hat f_2(\xi'_2)\bigr\rangle_F}
+
+The symbols in the two relations are:
+
+\begin{itemize}
+\tightlist
+\item
+  \(\mathcal B^{H}\) is the sink block of \(H\): the sink operator contracted with the propagators, with the source indices left open (the note, Sec.~6). The spin index of the sink is not written.
+\item
+  \(H(x)\) is the sink operator of \(H\) at the sink position \(x\).
+\item
+  For a quark flavor \(r\), \(r(\xi')\) is the quark field of flavor \(r\) at the source, and \(\bar r(\xi')\) is its conjugate field, both with the color-spin index \(\xi'\) (the note, Sec.~2). \(\bar f_i(\xi')\) is \(\bar r(\xi')\) with \(r=f_i\), and \(\hat f_2(\xi')\) is \(r(\xi')\) with \(r=\hat f_2\).
+\item
+  \(\langle\cdots\rangle_F\) is the Wick contraction on one gauge configuration (the note, Sec.~2).
+\end{itemize}
+
+The note fixes the meson relation for \(\hat f_2\) = \code{c}. It defines the blocks of \(\bar D\) and \(\bar D^{*}\) by this relation with \(\hat f_2\) = \code{c} and the prefactor 1 (the note, Sec.~6). In the relation for two hadrons it uses a meson factor of the same form with \(\hat f_2\) = \code{c} (the note, App.~A, step 1). For a meson whose antiquark slot is not \code{cbar}, as \code{pi} and \code{rho}, the meson relation is the same form with \(\hat f_2\ne\) \code{c} {\hftagcolor (guess: neither the note nor the hadron\_force manual writes the relation for such a meson)}.
+
+The hadron\_force manual writes the blocks made by \code{PlusEq\_Mqbarq\_snk} and \code{PlusEq\_\cbb{}MqbarGmuMq\_\cbb{}snk} with propagators. In both, the first source index belongs to the propagator of the quark, and the second source index belongs to the complex-conjugated propagator of the antiquark line (the hadron\_force manual, Sec.~7.4). The hadron\_force manual does not write these blocks in the form of the meson relation above.
+
+For two hadrons, the note defines the slot flavors and \(n=n_{H_1}n_{H_2}\) by the same relation for the product of the two blocks (the note, App.~A, step 1). The value of \(n_H\) is an input of the catalog (\secref{4.3}{Section~4.3}{}).
+
+The slot flavors of the pair are those of \(H_1\) followed by those of \(H_2\)\srcgroup{\src[include/General/TwoHadron.hxx:24]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:24\hfhyph{}29}}.
+
+\setcounter{section}{3}
+\section{\texorpdfstring{Source in slot order: \(\tilde\ell\) and \(W_{\lambda'}\)}{Source in slot order: \textbackslash{}tilde\textbackslash{}ell and W\_λ'}}\label{sec:3.4}
+
+A source operator is a sum of terms. One term has a coefficient \(c\) and the flavors \((q_1,\dots,q_{n_q})\) of its source fields, in the order of the arguments of \(\chi_{\lambda'}\). For a baryon, a term \(\{c,(q_1,q_2,q_3)\}\) stands for \(c\,[q_1q_2q_3]\) {\hftagcolor (code comment: \src[include/General/HadronCatalog.hxx:15]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:15})}, with \([q_1q_2q_3]\) the bracket of the note, Sec.~3. The terms of the pair are the products of one term of \(H'_1\) and one term of \(H'_2\): the coefficients multiply, and the flavors of \(H'_1\) come first\srcgroup{\src[include/General/TwoHadron.hxx:46]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:46\hfhyph{}57}}.
+
+\code{matching\_\cbb{}orderings(\cbb{}f,\cbb{} q)} returns every ordering \(P\) of \(0,\dots,n_q-1\) with \code{f[P[j]] == q[j]} for all \code{j}, in lexicographic order\srcgroup{\src[include/General/Ordering.hxx:21]{include/\cb{}General/\cb{}Ordering.\cbb{}hxx\cbc{}:21\hfhyph{}40}}. It returns an empty list when the two lengths differ\srcgroup{\src[include/General/Ordering.hxx:26]{:26}}. In 1-based form, each returned ordering is a \(\tilde\ell\) with \(f_{\tilde\ell_j}=q_j\).
+
+\code{make\_W} takes, for each source term, the first ordering returned by \code{matching\_\cbb{}orderings(\cbb{}sink.\cbb{}slots(),\cbb{} term.\cbb{}flavors\_\cbb{})}\srcgroup{\src[include/General/WTensor.hxx:25]{include/\cb{}General/\cb{}WTensor.\cbb{}hxx\cbc{}:25\hfhyph{}37}}. It stores one row \((\tilde\ell,\ c\,{\rm sgn}(\tilde\ell))\)\srcgroup{\src[include/General/WTensor.hxx:34]{:34}}. A term without an ordering gives no row\srcgroup{\src[include/General/WTensor.hxx:33]{:33}}. The rows define
+
+\hfdisplay{W_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\sum_{\rm rows}c\;{\rm sgn}(\tilde\ell)\;\chi_{\lambda'}(\xi'_{\tilde\ell_1},\dots,\xi'_{\tilde\ell_{n_q}})}
+
+This is the note\textquotesingle s \(W_{\lambda'}\) (the note, App.~A, step 2). The note writes \({\rm sgn}(\ell)\). A permutation and its inverse have the same sign \hftag{general knowledge}. In the note, \(\ell\) is an ordering of the four quark slots. The slot of the charm antiquark stays in place. In the code, \(\tilde\ell\) is an ordering of all \(n_q\) slots, and its sign is the sign of that ordering.
+
+\code{to\_\cbb{}string(\cbb{}const WTensor\&)} prints each row as \code{\%+.4f*\{digits\}} with \code{digits[j] = ltilde[j] + 1}\srcgroup{\src[include/General/WTensor.hxx:39]{include/\cb{}General/\cb{}WTensor.\cbb{}hxx\cbc{}:39\hfhyph{}53}}. The printed digits are \(\tilde\ell_1\cdots\tilde\ell_{n_q}\), and the printed coefficient is \(c\,{\rm sgn}(\tilde\ell)\). In the note\textquotesingle s notation \(\{s_1\cdots s_{n_q}\}\) of \secref{1.4}{Section~1.4}{}, a printed row stands for \(c\,{\rm sgn}(\tilde\ell)\,\{\tilde\ell_1\cdots\tilde\ell_{n_q}\}\). The digit form assumes \(n_q<10\) {\hftagcolor (code comment: \src[include/General/WTensor.hxx:40]{include/\cb{}General/\cb{}WTensor.\cbb{}hxx\cbc{}:40})}.
+
+\setcounter{section}{4}
+\section{\texorpdfstring{Antisymmetrization: \(G\), \(\kappa\) and the permutation table}{Antisymmetrization: G, κ and the permutation table}}\label{sec:3.5}
+
+The coefficient is
+
+\hfdisplay{\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\kappa\sum_{\pi\in G}{\rm sgn}(\pi)\,W_{\lambda'}(\xi'_{\pi(1)},\dots,\xi'_{\pi(n_q)}),\qquad \kappa=\frac{1}{n_{H_1}\lvert G_{H_1}\rvert\,n_{H_2}\lvert G_{H_2}\rvert}}
+
+\(G\) is \code{enumerate\_\cbb{}G(\cbb{}sink.\cbb{}slots())}, which is \code{matching\_\cbb{}orderings(\cbb{}slots,\cbb{} slots)}\srcgroup{\src[include/General/Ordering.hxx:42]{include/\cb{}General/\cb{}Ordering.\cbb{}hxx\cbc{}:42\hfhyph{}44}}. It contains every permutation of the \(n_q\) slots that preserves the slot flavors, the antiquark slots included. \(\lvert G_H\rvert\) is the size of the same group for the slots of \(H\) alone\srcgroup{\src[include/General/Hadron.hxx:53]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:53\hfhyph{}54}}. \(\kappa\) is computed by \code{TwoHadronSink::\cbb{}kappa()}\srcgroup{\src[include/General/TwoHadron.hxx:30]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:30\hfhyph{}33}}.
+
+The note states the rule with \(\kappa=1/(n\,\lvert G_B\rvert)\), where \(G_B\) is the group of the baryon slots and \(G\) permutes the four quark slots (the note, App.~A, step 3). For the five hidden-charm channels with a pseudoscalar meson, the note gives \(\kappa=1\) (the note, Sec.~7.2). The test \code{kappa\_and\_slots} requires \(\kappa=1\) for the same channels\srcgroup{\src[progs/test_general.cxx:182]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:182\hfhyph{}199}}. The test passes (output of \code{make check}).
+
+Inserting \(W_{\lambda'}\) gives one term per row of \(W\) and per \(\pi\in G\):
+
+\hfdisplay{\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\sum_{\rm rows}\sum_{\pi\in G}v\;\chi_{\lambda'}(\xi'_{p_1},\dots,\xi'_{p_{n_q}}),\qquad p_j=\pi(\tilde\ell_j),\quad v=\kappa\,c\,{\rm sgn}(\tilde\ell)\,{\rm sgn}(\pi)}
+
+\code{make\_perms(W, sink)} builds this table: for each row of \(W\) and each \(\pi\) of \(G\), it appends one \code{Permutation} with \code{idx[j] = pi[ltilde[j]]} and \code{value = kappa * coef * sign\_\cbb{}of(\cbb{}pi)}\srcgroup{\src[include/General/Perms.hxx:22]{include/\cb{}General/\cb{}Perms.\cbb{}hxx\cbc{}:22\hfhyph{}34}}. The table has \(\lvert G\rvert\) rows per row of \(W\). Rows with equal \code{idx} are not merged {\hftagcolor (code comment: \src[include/General/Perms.hxx:19]{include/\cb{}General/\cb{}Perms.\cbb{}hxx\cbc{}:19})}.
+
+\setcounter{section}{5}
+\section{\texorpdfstring{List elements: \code{build\_looplist}}{List elements: build\_looplist}}\label{sec:3.6}
+
+\code{build\_\cbb{}looplist(\cbb{}perms,\cbb{} source,\cbb{} i\_\cbb{}spin1,\cbb{} i\_\cbb{}spin2)} evaluates the last formula of \secref{3.5}{Section~3.5}{} for one \(\lambda'\)\srcgroup{\src[include/General/BuildLoopList.hxx:39]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:39\hfhyph{}86}}:
+
+\begin{enumerate}
+\tightlist
+\item
+  For each pair \((e_1,e_2)\) of non-zero elements of \(\chi^{H'_1}_{\lambda'_1}\) and \(\chi^{H'_2}_{\lambda'_2}\), form the tuple \(\eta\) of packed indices: the indices of \(e_1\) followed by those of \(e_2\)\srcgroup{\src[include/General/BuildLoopList.hxx:61]{:61\hfhyph{}64}}.
+\item
+  For each row of the permutation table, form the element \(\xi'\) with \(\xi'_{p_j}=\eta_j\), that is \code{work\_\cbb{}xi[perm.\cbb{}idx[j]] = work\_\cbb{}eta[j]}\srcgroup{\src[include/General/BuildLoopList.hxx:67]{:67}}.
+\item
+  Add \(v\cdot e_1.{\rm value}\cdot e_2.{\rm value}\) to the coefficient of \(\xi'\)\srcgroup{\src[include/General/BuildLoopList.hxx:68]{:68}}.
+\end{enumerate}
+
+Contributions are summed per \(\xi'\) in a \code{std::map} before any comparison\srcgroup{\src[include/General/BuildLoopList.hxx:58]{:58}\srcsep \src[include/General/BuildLoopList.hxx:68]{:68}}. An element with \(\lvert\mathcal C_{\lambda'}(\xi')\rvert<\) \code{eps\_coef} is dropped\srcgroup{\src[include/General/BuildLoopList.hxx:76]{:76}}. The others are appended to the list\srcgroup{\src[include/General/BuildLoopList.hxx:81]{:81}}. The list has \(n_q\), \(n_c\), \(n_d\) as metadata\srcgroup{\src[include/General/BuildLoopList.hxx:73]{:73}}. \code{build\_looplist} does not sort the list. \code{generate\_looplist} sorts it with \code{sort\_\cbb{}by\_\cbb{}idx\_\cbb{}reverse\_\cbb{}lex} before writing\srcgroup{\src[include/General/Generate.hxx:154]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:154}}. That sort compares the last index first\srcgroup{\src[include/Core/LoopList.hxx:271]{include/\cb{}Core/\cb{}LoopList.\cbb{}hxx\cbc{}:271\hfhyph{}295}}.
+
+Before step 1, \code{build\_looplist} checks that every element of each factor has as many packed indices as its hadron has slots\srcgroup{\src[include/General/BuildLoopList.hxx:45]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:45\hfhyph{}56}}. \secref{6.5}{Section~6.5}{} gives the message.
+
+The struct \code{BuildStats} records the dropped elements\srcgroup{\src[include/General/BuildLoopList.hxx:23]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:23\hfhyph{}27}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{73.2pt}>{\raggedright\arraybackslash}p{356.8pt}@{}}
+\toprule
+\hfth{Member} & \hfth{Content} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Member} & \hfth{Content} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{n\_\cbb{}dropped} & number of elements \(\xi'\) that received a contribution and have
+\(\lvert\mathcal C_{\lambda'}\rvert<\) \code{eps\_\cbb{}coef} \\
+\hfrowrule
+\code{max\_\cbb{}abs\_\cbb{}dropped} & largest \(\lvert\mathcal C_{\lambda'}\rvert\) among the dropped
+elements; no value if \code{n\_\cbb{}dropped} is 0 \\
+\hfrowrule
+\code{min\_\cbb{}abs\_\cbb{}kept} & smallest \(\lvert\mathcal C_{\lambda'}\rvert\) among the written
+elements; no value if the list is empty \\
+\end{longtable}
+\end{hftable}
+
+The three values appear in the log and in \code{info.txt} (\secref{6.4}{Section~6.4}{}, \secref{7.4}{Section~7.4}{}). In the run of all 16 channels, \code{max\_abs\_dropped} is \code{0} in every file with \code{n\_dropped} greater than 0 (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}).
+
+The functions \code{chi\_dense} and \code{eval\_dense} evaluate the same sum from dense tables of \(\chi\) at a given \(\xi'\)\srcgroup{\src[include/General/BuildLoopList.hxx:88]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:88\hfhyph{}124}}. \code{eval\_dense} is used only by the test \code{sparse\_\cbb{}against\_\cbb{}dense}\srcgroup{\src[progs/test_general.cxx:386]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:386}}. \code{chi\_dense} is used by \code{sparse\_\cbb{}against\_\cbb{}dense} and by \code{build\_cd\_length}\srcgroup{\src[progs/test_general.cxx:359]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:359\hfhyph{}360}\srcsep \src[progs/test_general.cxx:370]{:370\hfhyph{}371}}. \secref{8.3}{Section~8.3}{} describes both tests.
+
+\setcounter{section}{6}
+\section{\texorpdfstring{Example: \code{LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ}}{Example: LambC\_DbarZ\_LambC\_DbarZ}}\label{sec:3.7}
+
+The channel LambdaC Dbar0 at the sink and at the source has the slot flavors (\code{c}, \code{d}, \code{u}, \code{u}, \code{cbar}). The source LambdaC has three terms (\secref{4.1}{Section~4.1}{}). The log of the channel is (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}):
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+[LambC_DbarZ_LambC_DbarZ] sink LambdaC Dbar0: f = (c, d, u, u, cbar), n_H1 = 1,
+    n_H2 = 1, size_G_H1 = 1, size_G_H2 = 1, kappa = 1
+[LambC_DbarZ_LambC_DbarZ] source LambdaC Dbar0 term 0: c = 0.40824829046386307,
+    q = (c, d, u, u, cbar)
+[LambC_DbarZ_LambC_DbarZ] source LambdaC Dbar0 term 1: c = 0.40824829046386307,
+    q = (u, c, d, u, cbar)
+[LambC_DbarZ_LambC_DbarZ] source LambdaC Dbar0 term 2: c = -0.81649658092772615,
+    q = (d, u, c, u, cbar)
+[LambC_DbarZ_LambC_DbarZ] W = +0.4082*{12345} +0.4082*{31245} -0.8165*{23145}
+[LambC_DbarZ_LambC_DbarZ] perm rows per source term: 2 2 2 (total 6)
+\end{Verbatim}
+\end{hfcode}
+
+\(G\) has two elements: the identity and the exchange of the slots 3 and 4, which both hold \code{u}. The three rows of \(W\) are \(\frac{1}{\sqrt6}(\{12345\}+\{31245\}-2\{23145\})\), the \(W\) of this channel in the note, Sec.~7.2. The six rows of the permutation table are listed in the \code{info.txt} of the channel (\secref{7.4}{Section~7.4}{}).
+
+\setcounter{chapter}{3}
+\chapter{Hadron catalog}\label{sec:4}
+
+\setcounter{section}{0}
+\section{The hadrons}\label{sec:4.1}
+
+The catalog is \code{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx}. Each hadron is a constant of type \code{const Hadron}, defined on one line, except \code{LambdaC} on two lines\srcgroup{\src[include/General/HadronCatalog.hxx:17]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:17\hfhyph{}30}}. The values of \(\lvert G_H\rvert\) are those printed in the log (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}).
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{49.8pt}>{\raggedright\arraybackslash}p{26.4pt}>{\raggedright\arraybackslash}p{49.8pt}>{\raggedright\arraybackslash}p{45.1pt}>{\raggedright\arraybackslash}p{21.7pt}>{\raggedright\arraybackslash}p{122.3pt}>{\raggedright\arraybackslash}p{64.7pt}@{}}
+\toprule
+\hfth{Constant} & \hfth{\code{abbr}} & \hfth{\code{ChiKind}} & \hfth{Slots} & \hfth{\(n_H\)} & \hfth{Operator terms} & \hfth{\(\lvert G_H\rvert\)} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Constant} & \hfth{\code{abbr}} & \hfth{\code{ChiKind}} & \hfth{Slots} & \hfth{\(n_H\)} & \hfth{Operator terms} & \hfth{\(\lvert G_H\rvert\)} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{Proton} & \code{Prot\_} & \code{baryon\_\cbb{}Cg5} & (u, d, u) & \(+1/2\) & \(+1\) \code{[udu]} & 2 \\
+\hfrowrule
+\code{Neutron} & \code{Neut\_} & \code{baryon\_\cbb{}Cg5} & (d, u, d) & \(-1/2\) & \(-1\) \code{[dud]} & 2 \\
+\hfrowrule
+\code{LambdaC} & \code{LambC} & \code{baryon\_\cbb{}Cg5} & (c, d, u) & \(1\) & \(+\frac{1}{\sqrt6}\) \code{[cdu]}, \(+\frac{1}{\sqrt6}\) \code{[ucd]},
+\(-\frac{2}{\sqrt6}\) \code{[duc]} & 1 \\
+\hfrowrule
+\code{SigmaCPP} & \code{SgCPP} & \code{baryon\_\cbb{}Cg5} & (u, c, u) & \(+1/2\) & \(+1\) \code{[ucu]} & 2 \\
+\hfrowrule
+\code{DM} & \code{DM\_\_\_} & \code{meson\_\cbb{}g5} & (d, cbar) & \(1\) & one term, coefficient 1 & 1 \\
+\hfrowrule
+\code{Dbar0} & \code{DbarZ} & \code{meson\_\cbb{}g5} & (u, cbar) & \(1\) & one term, coefficient 1 & 1 \\
+\hfrowrule
+\code{DstarM} & \code{DstM\_} & \code{meson\_\cbb{}gk} & (d, cbar) & \(1\) & one term, coefficient 1 & 1 \\
+\hfrowrule
+\code{Dstarbar0} & \code{DstbZ} & \code{meson\_\cbb{}gk} & (u, cbar) & \(1\) & one term, coefficient 1 & 1 \\
+\hfrowrule
+\code{rho} & \code{Rho\_\_} & \code{meson\_\cbb{}gk} & (u, dbar) & \(1\) & one term, coefficient 1 & 1 \\
+\hfrowrule
+\code{pi} & \code{PiP\_\_} & \code{meson\_\cbb{}g5} & (u, dbar) & \(1\) & one term, coefficient 1 & 1 \\
+\hfrowrule
+\code{Jpsi} & \code{Jpsi\_} & \code{meson\_\cbb{}gk} & (c, cbar) & \(1\) & one term, coefficient 1 & 1 \\
+\end{longtable}
+\end{hftable}
+
+The LambdaC terms are written with the constant \code{sqrt6} \(=\sqrt6\)\srcgroup{\src[include/General/HadronCatalog.hxx:10]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:10}}. For the hidden-charm hadrons, the operators are those of the note, Sec.~3.
+
+\setcounter{section}{1}
+\section{\texorpdfstring{Fields of \code{Hadron}}{Fields of Hadron}}\label{sec:4.2}
+
+A \code{Hadron} is created only by one of three static functions\srcgroup{\src[include/General/Hadron.hxx:29]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:29\hfhyph{}43}}. The constructor is private\srcgroup{\src[include/General/Hadron.hxx:74]{:74\hfhyph{}77}}.
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{32.2pt}>{\raggedright\arraybackslash}p{49.8pt}>{\raggedright\arraybackslash}p{337.9pt}@{}}
+\toprule
+\hfth{Field} & \hfth{Accessor} & \hfth{Meaning} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Field} & \hfth{Accessor} & \hfth{Meaning} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{name\_} & \code{name()} & name used in the log, in \code{info.\cbb{}txt} and in messages \\
+\hfrowrule
+\code{abbr\_} & \code{abbr()} & five-character name used in \(K_{\rm uca}\)
+(\secref{5.2}{Section~5.2}{}) \\
+\hfrowrule
+\code{kind\_} & \code{kind()} & \code{HadronKind::\cbb{}baryon} or \code{HadronKind::\cbb{}meson}
+\srcgroupinline{\src[include/General/Hadron.hxx:17]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:17}} \\
+\hfrowrule
+\code{slots\_} & \code{slots()} & slot flavors: three quarks for a baryon; quark then antiquark for a
+meson \\
+\hfrowrule
+\code{n\_} & \code{n()} & the prefactor \(n_H\) of \secref{3.3}{Section~3.3}{} \\
+\hfrowrule
+\code{terms\_} & \code{terms()} & operator terms
+\code{OperatorTerm\{coef\_\cbb{},\cbb{} flavors\_\cbb{}\}} \\
+\hfrowrule
+\code{chi\_} & \code{chi()} & the \code{ChiKind} of the source coefficient \\
+\end{longtable}
+\end{hftable}
+
+For a meson, the factory functions store one term with coefficient 1 and the slot flavors\srcgroup{\src[include/General/Hadron.hxx:35]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:35}\srcsep \src[include/General/Hadron.hxx:40]{:40}}. For a baryon, the terms are an argument. \code{G()} returns the elements of \(G_H\) and \code{size\_G()} returns their number\srcgroup{\src[include/General/Hadron.hxx:53]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:53\hfhyph{}54}}.
+
+The factory functions only store their arguments and do not throw. The reason given in the comment is that catalog constants are initialized before \code{main}, where an exception would call \code{std::terminate} {\hftagcolor (code comment: \src[include/General/Hadron.hxx:25]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:25\hfhyph{}26})}. All checks are in \code{validate()} (\secref{4.5}{Section~4.5}{}).
+
+\setcounter{section}{2}
+\section{\texorpdfstring{Where \(n_H\) comes from}{Where n\_H comes from}}\label{sec:4.3}
+
+\(n_H\) is the prefactor of the sink block of hadron\_force in the relation of \secref{3.3}{Section~3.3}{}. The catalog comment requires \(n_H\) and the operator terms to refer to the same operator \(H\) {\hftagcolor (code comment: \src[include/General/HadronCatalog.hxx:16]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:16})}.
+
+\begin{itemize}
+\tightlist
+\item
+  The note defines the blocks of \(\Sigma_c^{++}\), \(\Lambda_c^{+}\), \(\bar D\) and \(\bar D^{*}\) with the prefactors \(1/2\), \(1\), \(1\) and \(1\) (the note, Sec.~6), and gives \(n=1/2\) for \(\Sigma_c^{++}\) and \(n=1\) for \(\Lambda_c^{+}\) (the note, App.~A, step 1). The catalog values of \code{SigmaCPP}, \code{LambdaC}, \code{DM}, \code{Dbar0}, \code{DstarM} and \code{Dstarbar0} are these values.
+\item
+  In hadron\_force, \code{PID\_Proton} and \code{PID\_SigmaC} are made by the same function \code{PlusEq\_Proton\_snk}, which has \code{perm\_norm = 0.5}. \code{PID\_LambdaC} is made by \code{PlusEq\_Lamb\_uds\_snk} (the hadron\_force manual, Sec.~7.4).
+\item
+  In hadron\_force, \code{PID\_Pion} is made by \code{PlusEq\_Mqbarq\_snk} like \code{PID\_D}, and \code{PID\_Rho} and \code{PID\_Jpsi} are made by \code{PlusEq\_\cbb{}MqbarGmuMq\_\cbb{}snk} like \code{PID\_Dstar} (the hadron\_force manual, Sec.~7.4).
+\end{itemize}
+
+The catalog gives \code{Proton} the value of \code{SigmaCPP}, and gives \code{pi}, \code{rho} and \code{Jpsi} the value of the D mesons.
+
+\setcounter{section}{3}
+\section{\texorpdfstring{The convention for \code{Neutron}}{The convention for Neutron}}\label{sec:4.4}
+
+\code{Neutron} has the slots (d, u, d), the operator term \(-1\cdot[dud]\) and \(n_{\rm Neutron}=-1/2\)\srcgroup{\src[include/General/HadronCatalog.hxx:18]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:18}}. The neutron operator of the catalog is therefore \(H=-[dud]\). The product of \(n_H\) and the term coefficient is \(+1/2\), the same as for \code{Proton}.
+
+The hadron\_force manual states two points about the neutron (the hadron\_force manual, Sec.~7.4):
+
+\begin{itemize}
+\tightlist
+\item
+  the block of \code{PID\_Neutron} is made by the same function and with the same sign as the block of \code{PID\_Proton};
+\item
+  the file \code{docs/\cb{}BaryonOperators.\cbb{}pdf} of hadron\_force writes the neutron with the sign \(-f_B\).
+\end{itemize}
+
+With \(n_{\rm Neutron}=-1/2\), a sink with one neutron has \(\kappa=-1\). The log shows \code{kappa = -1} for \code{NeutDbarZ\_\_\_\_ProtDM} and for \code{Prot\_\_\cbb{}Neut\_\_\cbb{}Prot\_\_\cbb{}Neut\_} (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}). At the source, the sign enters through the term coefficient \(-1\).
+
+\setcounter{section}{4}
+\section{\texorpdfstring{\code{Hadron::validate()}}{Hadron::validate()}}\label{sec:4.5}
+
+\code{validate()} checks four conditions in this order and throws \code{std::\cbb{}invalid\_\cbb{}argument} at the first one that fails\srcgroup{\src[include/General/Hadron.hxx:56]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:56\hfhyph{}71}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{175.3pt}>{\raggedright\arraybackslash}p{151.8pt}>{\raggedright\arraybackslash}p{92.8pt}@{}}
+\toprule
+\hfth{Condition} & \hfth{Message (\code{<...>} is replaced by the values)} & \hfth{Line} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Condition} & \hfth{Message (\code{<...>} is replaced by the values)} & \hfth{Line} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{abbr} has exactly 5 characters & \code{Hadron <name>: abbreviation "<abbr>" has <k> characters,\cbb{} expected 5} & \src[include/General/Hadron.hxx:57]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:57\hfhyph{}59} \\
+\hfrowrule
+the slots match the kind: a baryon has 3 slots and no antiquark; a meson
+has 2 slots, a quark first and an antiquark second & \code{Hadron <name>: slots (\cbb{}<f>) do not match its kind (\cbb{}baryon: 3 quarks; meson: quark,\cbb{} antiquark)} & \src[include/General/Hadron.hxx:60]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:60\hfhyph{}62},
+\src[include/General/Hadron.hxx:79]{:79\hfhyph{}83} \\
+\hfrowrule
+every operator term has flavors that are a rearrangement of the slots & \code{Hadron <name>: term <i> has flavors (\cbb{}<q>),\cbb{} which are not a rearrangement of the slots (\cbb{}<f>)} & \src[include/General/Hadron.hxx:63]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:63\hfhyph{}68} \\
+\hfrowrule
+\(n_H\ne0\) & \code{Hadron <name>: n = <n> must not be zero} & \src[include/General/Hadron.hxx:69]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:69\hfhyph{}70} \\
+\end{longtable}
+\end{hftable}
+
+\code{Channel::validate()} calls \code{validate()} for the four hadrons of a row\srcgroup{\src[include/General/TwoHadron.hxx:79]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:79\hfhyph{}84}}. It is called for every row at the start of \code{gen\_lst\_general}, and for the selected row at the start of \code{generate\_looplist} (\secref{6.5}{Section~6.5}{}).
+
+\setcounter{section}{5}
+\section{Adding a hadron}\label{sec:4.6}
+
+\begin{enumerate}
+\tightlist
+\item
+  Add one constant to \code{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx}. For a baryon, use \code{Hadron::\cbb{}baryon(\cbb{}name,\cbb{} abbr,\cbb{} slots,\cbb{} n,\cbb{} terms)} as on the lines of the existing baryons\srcgroup{\src[include/General/HadronCatalog.hxx:17]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:17\hfhyph{}21}}. For a meson, use \code{Hadron::\cbb{}meson\_\cbb{}ps(\cbb{}name,\cbb{} abbr,\cbb{} slots,\cbb{} n)} or \code{Hadron::\cbb{}meson\_\cbb{}vec(\cbb{}name,\cbb{} abbr,\cbb{} slots,\cbb{} n)} as on the lines of the existing mesons\srcgroup{\src[include/General/HadronCatalog.hxx:24]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:24\hfhyph{}30}}.
+\item
+  Take \(n_H\) from the definition of the block of hadron\_force that will be used with the list. Write that definition in the form of the relation of \secref{3.3}{Section~3.3}{}, for a baryon or for a meson, and read off \(n_H\) (\secref{4.3}{Section~4.3}{}). Write the operator terms for the same operator \(H\).
+\item
+  Use the hadron in a row of the channel table (\secref{5.4}{Section~5.4}{}).
+\item
+  Run \code{make general}. It compiles \code{gen\_lst\_general} again, and it compiles \code{test\_general} again because a header has changed (output of \code{make -n -W include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx general}).
+\item
+  Run \code{make check}. It runs the tests with the new \code{test\_general} (output of \code{make -n -W include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx check}).
+\end{enumerate}
+
+A hadron that is not used in the channel table is not checked by any test. Once the hadron is used in a row, two tests run on that row:
+
+\begin{itemize}
+\tightlist
+\item
+  \code{catalog} calls \code{validate()} for every row\srcgroup{\src[progs/test_general.cxx:172]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:172}}. This checks only the four conditions of \secref{4.5}{Section~4.5}{}.
+\item
+  \code{sparse\_\cbb{}against\_\cbb{}dense} compares, for every pair of source spins of the row, the list from \code{build\_looplist} with the dense evaluation \code{eval\_dense} at every \(\xi'\)\srcgroup{\src[progs/test_general.cxx:400]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:400\hfhyph{}420}}. For \(n_q=6\) it takes only two pairs of source spins (\secref{8.3}{Section~8.3}{}).
+\end{itemize}
+
+Both sides of \code{sparse\_\cbb{}against\_\cbb{}dense} use the same permutation table, made once by \code{make\_perms}\srcgroup{\src[progs/test_general.cxx:366]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:366}\srcsep \src[progs/test_general.cxx:376]{:376}\srcsep \src[progs/test_general.cxx:386]{:386}}. The test therefore checks only how \code{build\_looplist} assembles the list from that table. No test checks the values of \(n_H\), the operator terms, \(\kappa\) or \(W\) of a new row. The tests with fixed expected values (\code{kappa\_and\_slots}, \code{uca\_names}, \code{W\_rows}, \code{perms\_hidden\_charm}, \code{element\_counts}, \code{build\_stats}) list existing rows or their pairs of hadrons, and do not include a new row. The user of a new row has to compare \(n_H\) and the operator terms with the definition of the block of hadron\_force, as in step 2 and \secref{4.3}{Section~4.3}{}.
+
+In addition, \code{gen\_lst\_general} validates every row before it does anything else (\secref{6.5}{Section~6.5}{}).
+
+\setcounter{chapter}{4}
+\chapter{Channel table}\label{sec:5}
+
+\setcounter{section}{0}
+\section{The rows}\label{sec:5.1}
+
+The table is the vector \code{channels} in \code{include/\cb{}General/\cb{}Channels.\cbb{}hxx}. A row is \code{\{ sink pair,\cbb{} source pair \}} or \code{\{ sink pair,\cbb{} source pair,\cbb{} directory name \}} {\hftagcolor (code comment: \src[include/General/Channels.hxx:10]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:10\hfhyph{}11})}. The column ``Files'' is the number of source spins, \code{n\_spin1 * n\_spin2} (\secref{7.2}{Section~7.2}{}). The names and hadrons are those printed by \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general --list} (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general --list}).
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{95.8pt}>{\raggedright\arraybackslash}p{85.0pt}>{\raggedright\arraybackslash}p{85.0pt}>{\raggedright\arraybackslash}p{32.2pt}>{\raggedright\arraybackslash}p{101.7pt}@{}}
+\toprule
+\hfth{\(K_{\rm uca}\)} & \hfth{Sink} & \hfth{Source} & \hfth{Files} & \hfth{Line} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{\(K_{\rm uca}\)} & \hfth{Sink} & \hfth{Source} & \hfth{Files} & \hfth{Line} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{ProtDM\_\_\_\_\cbb{}ProtDM} & Proton DM & Proton DM & 4 & \src[include/General/Channels.hxx:14]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:14} \\
+\hfrowrule
+\code{NeutDbarZ\_\_\_\_\cbb{}ProtDM} & Neutron Dbar0 & Proton DM & 4 & \src[include/General/Channels.hxx:15]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:15} \\
+\hfrowrule
+\code{JpsiJpsi\_\cbb{}JpsiJpsi} & rho rho & rho rho & 9 & \src[include/General/Channels.hxx:16]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:16} \\
+\hfrowrule
+\code{Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_} & Jpsi pi & Jpsi pi & 3 & \src[include/General/Channels.hxx:17]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:17} \\
+\hfrowrule
+\code{Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_} & Proton Proton & Proton Proton & 16 & \src[include/General/Channels.hxx:18]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:18} \\
+\hfrowrule
+\code{Prot\_\_\cbb{}Neut\_\_\cbb{}Prot\_\_\cbb{}Neut\_} & Proton Neutron & Proton Neutron & 16 & \src[include/General/Channels.hxx:19]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:19} \\
+\hfrowrule
+\code{LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ} & LambdaC Dbar0 & LambdaC Dbar0 & 4 & \src[include/General/Channels.hxx:20]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:20} \\
+\hfrowrule
+\code{LambC\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DM\_\_\_} & LambdaC Dbar0 & SigmaCPP DM & 4 & \src[include/General/Channels.hxx:21]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:21} \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DM\_\_\_\_\cbb{}LambC\_\cbb{}DbarZ} & SigmaCPP DM & LambdaC Dbar0 & 4 & \src[include/General/Channels.hxx:22]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:22} \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DM\_\_\_\_\cbb{}SgCPP\_\cbb{}DM\_\_\_} & SigmaCPP DM & SigmaCPP DM & 4 & \src[include/General/Channels.hxx:23]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:23} \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DbarZ} & SigmaCPP Dbar0 & SigmaCPP Dbar0 & 4 & \src[include/General/Channels.hxx:24]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:24} \\
+\hfrowrule
+\code{LambC\_\cbb{}DstbZ\_\cbb{}LambC\_\cbb{}DstbZ} & LambdaC Dstarbar0 & LambdaC Dstarbar0 & 12 & \src[include/General/Channels.hxx:25]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:25} \\
+\hfrowrule
+\code{LambC\_\cbb{}DstbZ\_\cbb{}SgCPP\_\cbb{}DstM\_} & LambdaC Dstarbar0 & SigmaCPP DstarM & 12 & \src[include/General/Channels.hxx:26]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:26} \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DstM\_\_\cbb{}LambC\_\cbb{}DstbZ} & SigmaCPP DstarM & LambdaC Dstarbar0 & 12 & \src[include/General/Channels.hxx:27]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:27} \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DstM\_\_\cbb{}SgCPP\_\cbb{}DstM\_} & SigmaCPP DstarM & SigmaCPP DstarM & 12 & \src[include/General/Channels.hxx:28]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:28} \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DstbZ\_\cbb{}SgCPP\_\cbb{}DstbZ} & SigmaCPP Dstarbar0 & SigmaCPP Dstarbar0 & 12 & \src[include/General/Channels.hxx:29]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:29} \\
+\end{longtable}
+\end{hftable}
+
+The 16 rows give 132 list files (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}).
+
+The row with rho rho at the sink and the source has the name \code{JpsiJpsi\_JpsiJpsi}\srcgroup{\src[include/General/Channels.hxx:16]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:16}}. The comment of the table calls the third entry the directory name read by hadron\_force {\hftagcolor (code comment: \src[include/General/Channels.hxx:13]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:13})}. The test \code{against\_\cbb{}hadron\_\cbb{}force\_\cbb{}files} compares this row with the files of the directory \code{loop.\cbb{}JpsiJpsi\_\cbb{}JpsiJpsi.\cbb{}lst} of hadron\_force (\secref{8.5}{Section~8.5}{}).
+
+\setcounter{section}{1}
+\section{\texorpdfstring{The name \(K_{\rm uca}\): \code{uca\_name()}}{The name K\_\textbackslash{}rm uca: uca\_name()}}\label{sec:5.2}
+
+\code{Channel::uca\_name()} returns the third entry of the row if it is not empty\srcgroup{\src[include/General/TwoHadron.hxx:75]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:75\hfhyph{}76}}. Otherwise it joins the four five-character names of sink \(H_1\), sink \(H_2\), source \(H'_1\) and source \(H'_2\) with \code{\_}\srcgroup{\src[include/General/TwoHadron.hxx:77]{:77}}. Example: LambdaC Dbar0 at the sink and SigmaCPP DM at the source give \code{LambC\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DM\_\_\_}.
+
+The name selects the output directory \code{loop.<K\_uca>.lst} (\secref{7.1}{Section~7.1}{}). It is also the argument by which the command line selects a row (\secref{6.2}{Section~6.2}{}).
+
+\setcounter{section}{2}
+\section{Checks of the table}\label{sec:5.3}
+
+\begin{itemize}
+\tightlist
+\item
+  Every row is validated (\secref{4.5}{Section~4.5}{}).
+\item
+  \code{duplicate\_\cbb{}uca\_\cbb{}names(\cbb{}table)} returns each name that occurs in more than one row, once, in lexicographic order\srcgroup{\src[include/General/TwoHadron.hxx:92]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:92\hfhyph{}100}}. \code{gen\_lst\_general} stops if the result is not empty (\secref{6.5}{Section~6.5}{}).
+\item
+  The flavors of the sink and the source must be rearrangements of each other. If no source term has an ordering, the permutation table is empty and \code{generate\_looplist} stops for that row (\secref{6.5}{Section~6.5}{}). This check is made when the row is generated, not at the start of the program.
+\end{itemize}
+
+Two rows may have the same hadrons. Only their names must differ.
+
+\setcounter{section}{3}
+\section{Adding a channel}\label{sec:5.4}
+
+\begin{enumerate}
+\tightlist
+\item
+  Add a row to \code{channels} in \code{include/\cb{}General/\cb{}Channels.\cbb{}hxx}. Write \code{\{ \{ H1,\cbb{} H2 \},\cbb{} \{ H1p,\cbb{} H2p \} \}} with constants of the catalog. Add a third entry only if hadron\_force expects a directory name that differs from the joined five-character names.
+\item
+  Make sure that the hadron\_force class that reads the list passes the first \(m_1\) indices of an element to the block of \(H_1\) and the others to the block of \(H_2\). The order of the source arguments of each block must agree with the slot order of the catalog (\secref{3.3}{Section~3.3}{}). The note states that a list is valid only for the argument order of the block with which it is used (the note, Sec.~12).
+\item
+  Run \code{make general}. It compiles \code{gen\_lst\_general} and \code{test\_general} again because a header has changed (output of \code{make -n -W include/\cb{}General/\cb{}Channels.\cbb{}hxx general}). The executable \code{gen\_lst\_general} of an earlier build has no row with the new name, and it stops with \code{gen\_\cbb{}lst\_\cbb{}general: not in the channel table: <names>} (\secref{6.5}{Section~6.5}{}).
+\item
+  Run \code{make check}. The tests \code{catalog} and \code{sparse\_\cbb{}against\_\cbb{}dense} run on the new row. \secref{4.6}{Section~4.6}{} states what they check, and that no test checks \(n_H\), the operator terms, \(\kappa\) or \(W\) of a new row.
+\item
+  Run \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general <opath> <K\_\cbb{}uca>} for the new row (\secref{6.2}{Section~6.2}{}).
+\end{enumerate}
+
+The test \code{uca\_names} checks that the 16 names of \secref{5.1}{Section~5.1}{} exist and that the table has no duplicate name\srcgroup{\src[progs/test_general.cxx:200]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:200\hfhyph{}212}}. It does not fail for an additional row with a new name.
+
+\setcounter{chapter}{5}
+\chapter{Usage}\label{sec:6}
+
+\setcounter{section}{0}
+\section{Building}\label{sec:6.1}
+
+The Makefile has these targets for the generator\srcgroup{\src[Makefile:19]{Makefile\cbc{}:19\hfhyph{}39}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{73.2pt}>{\raggedright\arraybackslash}p{356.8pt}@{}}
+\toprule
+\hfth{Target} & \hfth{Action} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Target} & \hfth{Action} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{gen\_\cbb{}lst\_\cbb{}general} & compiles \code{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx} with
+\code{CXXFLAGS\_\cbb{}GENERAL} and the macro
+\code{GENERAL\_\cbb{}GIT\_\cbb{}REVISION} \\
+\hfrowrule
+\code{test\_\cbb{}general} & compiles \code{progs/\cb{}test\_\cbb{}general.\cbb{}cxx} with
+\code{CXXFLAGS\_\cbb{}GENERAL} \\
+\hfrowrule
+\code{general} & both executables \\
+\hfrowrule
+\code{check} & builds \code{test\_\cbb{}general} and runs
+\code{./\cb{}test\_\cbb{}general} without options \\
+\hfrowrule
+\code{clean\_\cbb{}general} & removes both executables \\
+\end{longtable}
+\end{hftable}
+
+\code{CXXFLAGS\_GENERAL} is \code{-std=c++17 -O2 -Wall -Wextra -I ./\cb{}include}\srcgroup{\src[Makefile:20]{Makefile\cbc{}:20}}. The compiler is \code{\$(CXX)}, which the Makefile sets to \code{g++}\srcgroup{\src[Makefile:1]{Makefile\cbc{}:1}}. The code needs a compiler for C++17 with \code{std::filesystem}. No other library is used\srcgroup{\src[Makefile:20]{Makefile\cbc{}:20}\srcsep \src[Makefile:27]{Makefile\cbc{}:27}\srcsep \src[Makefile:30]{Makefile\cbc{}:30}}.
+
+The target \code{gen\_lst\_general} depends on \code{FORCE} and is rebuilt at every \code{make gen\_\cbb{}lst\_\cbb{}general}\srcgroup{\src[Makefile:26]{Makefile\cbc{}:26}\srcsep \src[Makefile:38]{:38}}. The macro \code{GENERAL\_\cbb{}GIT\_\cbb{}REVISION} is the output of \code{git rev-parse HEAD}, followed by \code{-dirty} when \code{git diff --quiet HEAD} reports a change of a tracked file\srcgroup{\src[Makefile:22]{Makefile\cbc{}:22}}. Untracked files do not add \code{-dirty} \hftag{general knowledge}. The program writes the macro into the key \code{revision} of \code{info.txt}. Without the macro, the value is \code{unknown}\srcgroup{\src[progs/gen_lst_general.cxx:14]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:14\hfhyph{}18}\srcsep \src[progs/gen_lst_general.cxx:69]{:69}}.
+
+The build of this document\textquotesingle s runs printed (output of \code{make -B gen\_\cbb{}lst\_\cbb{}general test\_\cbb{}general}):
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+g++ -std=c++17 -O2 -Wall -Wextra -I ./include
+    -DGENERAL_GIT_REVISION='"b4818df829b3d13ad767b4870613b48886799118"'
+    progs/gen_lst_general.cxx -o gen_lst_general
+g++ -std=c++17 -O2 -Wall -Wextra -I ./include progs/test_general.cxx -o test_general
+\end{Verbatim}
+\end{hfcode}
+
+\setcounter{section}{1}
+\section{Command line}\label{sec:6.2}
+
+\code{gen\_lst\_general} has two forms\srcgroup{\src[progs/gen_lst_general.cxx:20]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:20\hfhyph{}23}}:
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+./gen_lst_general --list
+./gen_lst_general <opath> [--overwrite] [K_uca ...]
+\end{Verbatim}
+\end{hfcode}
+
+\begin{itemize}
+\tightlist
+\item
+  \code{--list} prints one line per row of the table: \(K_{\rm uca}\), the two sink hadrons, \code{<-}, and the two source hadrons\srcgroup{\src[progs/gen_lst_general.cxx:52]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:52\hfhyph{}61}}. No argument may follow \code{--list}.
+\item
+  \code{<opath>} is the output directory. It is created if it does not exist\srcgroup{\src[include/General/Generate.hxx:148]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:148}}. The first argument must not begin with \code{--} unless it is \code{--list}\srcgroup{\src[progs/gen_lst_general.cxx:62]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:62\hfhyph{}65}}.
+\item
+  \code{--overwrite} allows existing output files to be replaced (\secref{7.5}{Section~7.5}{}). It may stand anywhere after \code{<opath>}\srcgroup{\src[progs/gen_lst_general.cxx:71]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:71\hfhyph{}80}}.
+\item
+  \code{K\_uca ...} selects rows by name. Without names, all rows are generated in the order of the table\srcgroup{\src[progs/gen_lst_general.cxx:82]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:82\hfhyph{}84}}. With names, the rows are generated in the order of the names\srcgroup{\src[progs/gen_lst_general.cxx:86]{:86\hfhyph{}94}}. A name given twice is generated twice. Without \code{--overwrite}, the second generation stops because the files of the first exist (\secref{6.5}{Section~6.5}{}). The run \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out4 Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_\cbb{} Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_} printed \code{gen\_\cbb{}lst\_\cbb{}general: 1 channels succeeded,\cbb{} 1 failed} and ended with code 1 (output of that command).
+\end{itemize}
+
+Example: \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ} writes the four lists and the \code{info.txt} of one channel into \code{out/\cb{}loop.\cbb{}LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ.\cbb{}lst/}.
+
+\setcounter{section}{2}
+\section{Exit codes}\label{sec:6.3}
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{26.4pt}>{\raggedright\arraybackslash}p{403.6pt}@{}}
+\toprule
+\hfth{Code} & \hfth{Condition} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Code} & \hfth{Condition} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+0 & \code{--list} succeeded, or every selected channel was generated \\
+\hfrowrule
+1 & a usage error, an invalid row, a duplicate name, an unknown name, or at
+least one channel that failed (\secref{6.5}{Section~6.5}{}) \\
+\hfrowrule
+none & an exception of a type that \code{gen\_\cbb{}lst\_\cbb{}general} does
+not catch: the program ends through \code{std::\cbb{}terminate} and
+returns no code of this table (\secref{6.5}{Section~6.5}{}) \\
+\end{longtable}
+\end{hftable}
+
+The exit codes are returned on these lines\srcgroup{\src[progs/gen_lst_general.cxx:32]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:32\hfhyph{}35}\srcsep \src[progs/gen_lst_general.cxx:37]{:37\hfhyph{}49}\srcsep \src[progs/gen_lst_general.cxx:53]{:53\hfhyph{}56}\srcsep \src[progs/gen_lst_general.cxx:62]{:62\hfhyph{}65}\srcsep \src[progs/gen_lst_general.cxx:75]{:75\hfhyph{}77}\srcsep \src[progs/gen_lst_general.cxx:95]{:95\hfhyph{}101}\srcsep \src[progs/gen_lst_general.cxx:121]{:121}}.
+
+\setcounter{section}{3}
+\section{The log}\label{sec:6.4}
+
+\code{generate\_looplist} writes the log of each channel to standard output. Every line begins with \code{[<K\_uca>]}\srcgroup{\src[include/General/Generate.hxx:87]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:87}}. The lines are, in this order:
+
+\begin{enumerate}
+\tightlist
+\item
+  \code{sink}: the names of \(H_1\) and \(H_2\), the slot flavors \(f\), \(n_{H_1}\), \(n_{H_2}\), \(\lvert G_{H_1}\rvert\), \(\lvert G_{H_2}\rvert\) and \(\kappa\)\srcgroup{\src[include/General/Generate.hxx:90]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:90\hfhyph{}92}}.
+\item
+  \code{source ... term <i>}: one line per source term with \(c\) and \(q\)\srcgroup{\src[include/General/Generate.hxx:93]{:93\hfhyph{}96}}.
+\item
+  \code{W =}: the rows of \(W\) in the form of \secref{3.4}{Section~3.4}{}\srcgroup{\src[include/General/Generate.hxx:97]{:97\hfhyph{}98}}.
+\item
+  \code{perm rows per source term:}: for each source term, \(\lvert G\rvert\) if the term has an ordering and 0 otherwise, then the total number of rows of the permutation table\srcgroup{\src[include/General/Generate.hxx:101]{:101\hfhyph{}104}}.
+\item
+  \code{removed <path>}: only with \code{--overwrite} and an existing \code{info.txt}\srcgroup{\src[include/General/Generate.hxx:143]{:143\hfhyph{}146}}.
+\item
+  \code{wrote <path>}: one line per list file with \code{n\_entries}, \code{n\_dropped}, \code{max\_abs\_dropped} and \code{min\_abs\_kept}, where a missing value is printed as \code{none}\srcgroup{\src[include/General/Generate.hxx:158]{:158\hfhyph{}160}\srcsep \src[include/General/Generate.hxx:77]{:77}}.
+\end{enumerate}
+
+Floating-point values are printed with \code{\%.17g}\srcgroup{\src[include/General/Generate.hxx:72]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:72\hfhyph{}76}}. The coefficients of the \code{W} line are the exception: they are printed with \code{\%+.4f}\srcgroup{\src[include/General/WTensor.hxx:48]{include/\cb{}General/\cb{}WTensor.\cbb{}hxx\cbc{}:48}}. After all channels, \code{gen\_lst\_general} prints a summary line and one line per failed channel\srcgroup{\src[progs/gen_lst_general.cxx:119]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:119\hfhyph{}120}}.
+
+The log of the channel \code{Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_} in the run of all channels is (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}):
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+[Jpsi__PiP___Jpsi__PiP__] sink Jpsi pi: f = (c, cbar, u, dbar), n_H1 = 1, n_H2 = 1,
+    size_G_H1 = 1, size_G_H2 = 1, kappa = 1
+[Jpsi__PiP___Jpsi__PiP__] source Jpsi pi term 0: c = 1, q = (c, cbar, u, dbar)
+[Jpsi__PiP___Jpsi__PiP__] W = +1.0000*{1234}
+[Jpsi__PiP___Jpsi__PiP__] perm rows per source term: 1 (total 1)
+[Jpsi__PiP___Jpsi__PiP__] wrote
+    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.0:
+    n_entries = 144, n_dropped = 0, max_abs_dropped = none, min_abs_kept = 1
+\end{Verbatim}
+\end{hfcode}
+
+The last line of the run is \code{gen\_\cbb{}lst\_\cbb{}general: 16 channels succeeded,\cbb{} 0 failed}, and the exit code is 0 (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}).
+
+\setcounter{section}{4}
+\section{Conditions under which the program stops}\label{sec:6.5}
+
+The program \code{gen\_lst\_general} checks, in this order\srcgroup{\src[progs/gen_lst_general.cxx:29]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:29\hfhyph{}102}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{167.9pt}>{\raggedright\arraybackslash}p{225.6pt}>{\raggedright\arraybackslash}p{26.4pt}@{}}
+\toprule
+\hfth{Condition} & \hfth{Output (standard error)} & \hfth{Exit} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Condition} & \hfth{Output (standard error)} & \hfth{Exit} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+no argument & the usage text of \secref{6.2}{Section~6.2}{}, with the program name as
+called & 1 \\
+\hfrowrule
+a row of the table fails \code{validate()} & \code{gen\_\cbb{}lst\_\cbb{}general: invalid row in the channel table: <message of Section 4.5>} & 1 \\
+\hfrowrule
+two rows have the same \(K_{\rm uca}\) & \code{gen\_\cbb{}lst\_\cbb{}general: names used by more than one row of the channel table: <names>} & 1 \\
+\hfrowrule
+\code{--list} followed by another argument & usage text & 1 \\
+\hfrowrule
+the first argument begins with \code{--} and is not \code{--list} & usage text & 1 \\
+\hfrowrule
+a later argument begins with \code{--} and is not \code{--overwrite} & usage text & 1 \\
+\hfrowrule
+a name is not in the table & \code{gen\_\cbb{}lst\_\cbb{}general: not in the channel table: <names>},
+then \code{names in the channel table:} and all names & 1 \\
+\end{longtable}
+\end{hftable}
+
+The table is checked before the arguments, also for \code{--list}\srcgroup{\src[progs/gen_lst_general.cxx:37]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:37\hfhyph{}49}}. An unknown name stops the program before any channel is generated. In that case the output directory is not created (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out2 Nope ProtDM\_\_\_\_\cbb{}ProtDM}).
+
+Then each selected channel is generated by \code{generate\_looplist}. An exception of type \code{std::\cbb{}invalid\_\cbb{}argument}, \code{std::out\_of\_range} or \code{std::runtime\_error} stops only that channel\srcgroup{\src[progs/gen_lst_general.cxx:106]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:106\hfhyph{}117}}. The program continues with the next channel. At the end it prints, on standard output, \code{gen\_\cbb{}lst\_\cbb{}general: <k> channels succeeded,\cbb{} <m> failed}, and for each failed channel a line \code{FAILED <K\_\cbb{}uca>: <exception type>: <message>}\srcgroup{\src[progs/gen_lst_general.cxx:119]{:119\hfhyph{}120}}. The exit code is 1 if one channel failed\srcgroup{\src[progs/gen_lst_general.cxx:121]{:121}}. Exceptions of other types are not caught. An uncaught exception calls \code{std::terminate} \hftag{general knowledge}.
+
+\code{generate\_looplist} checks, in this order\srcgroup{\src[include/General/Generate.hxx:68]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:68\hfhyph{}206}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{145.2pt}>{\raggedright\arraybackslash}p{189.9pt}>{\raggedright\arraybackslash}p{84.8pt}@{}}
+\toprule
+\hfth{Condition} & \hfth{Exception and message} & \hfth{Lines} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Condition} & \hfth{Exception and message} & \hfth{Lines} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+a hadron of the row fails \code{validate()} & \code{std::\cbb{}invalid\_\cbb{}argument}, message of
+\secref{4.5}{Section~4.5}{} & \src[include/General/Generate.hxx:71]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:71} \\
+\hfrowrule
+the permutation table is empty: no source term is a rearrangement of the
+sink slots & \code{std::\cbb{}invalid\_\cbb{}argument}:
+\code{generate\_\cbb{}looplist: <K\_\cbb{}uca>: the permutation table is empty; sink flavors f = (\cbb{}<f>),\cbb{} source term flavors q = (\cbb{}<q>) ...} & \src[include/General/Generate.hxx:106]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:106\hfhyph{}111} \\
+\hfrowrule
+two pairs of source spins give the same file path & \code{std::\cbb{}invalid\_\cbb{}argument}:
+\code{generate\_\cbb{}looplist: <K\_\cbb{}uca>: several source spin pairs map to one list file: <path> <- (\cbb{}<spin>,\cbb{} <spin>) ...;} & \src[include/General/Generate.hxx:115]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:115\hfhyph{}132} \\
+\hfrowrule
+without \code{--overwrite}: a list file or \code{info.\cbb{}txt} of the
+channel exists & \code{std::\cbb{}runtime\_\cbb{}error}:
+\code{generate\_\cbb{}looplist: <K\_\cbb{}uca>: output files exist and overwrite is not set: <paths>} & \src[include/General/Generate.hxx:133]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:133\hfhyph{}141} \\
+\hfrowrule
+without \code{--overwrite}: the existence of a target path cannot be
+determined & exception of \code{std::\cbb{}filesystem::\cbb{}exists} & \src[include/General/Generate.hxx:137]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:137} \\
+\hfrowrule
+with \code{--overwrite}: the existence of \code{info.\cbb{}txt} cannot
+be determined, or \code{info.\cbb{}txt} cannot be removed & exception of \code{std::\cbb{}filesystem::\cbb{}exists} or
+\code{std::\cbb{}filesystem::\cbb{}remove} & \src[include/General/Generate.hxx:143]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:143\hfhyph{}144} \\
+\hfrowrule
+a directory cannot be created & exception of
+\code{std::\cbb{}filesystem::\cbb{}create\_\cbb{}directories} & \src[include/General/Generate.hxx:148]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:148} \\
+\hfrowrule
+an element of a source coefficient has a wrong number of packed indices & \code{std::\cbb{}invalid\_\cbb{}argument}:
+\code{build\_\cbb{}looplist: hadron <name> has <m> slots,\cbb{} but an element of its coefficient for i\_\cbb{}spin=<i> has <k> entries} & \src[include/General/BuildLoopList.hxx:46]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:46\hfhyph{}56} \\
+\hfrowrule
+a list file cannot be opened, written or renamed & \code{std::\cbb{}runtime\_\cbb{}error}:
+\code{save\_\cbb{}hal: cannot open <path>.\cbb{}tmp},
+\code{save\_\cbb{}hal: writing <N> bytes to <path>.\cbb{}tmp failed}, or
+\code{save\_\cbb{}hal: renaming <path>.\cbb{}tmp to <path> failed: <reason>} & \src[include/General/HalFormat.hxx:111]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:111\hfhyph{}119} \\
+\hfrowrule
+\code{info.\cbb{}txt.\cbb{}tmp} cannot be opened or written & \code{std::\cbb{}runtime\_\cbb{}error}:
+\code{generate\_\cbb{}looplist: cannot open <path>} or
+\code{generate\_\cbb{}looplist: writing <path> failed} & \src[include/General/Generate.hxx:200]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:200\hfhyph{}204} \\
+\hfrowrule
+\code{info.\cbb{}txt.\cbb{}tmp} cannot be renamed & exception of \code{std::\cbb{}filesystem::\cbb{}rename} & \src[include/General/Generate.hxx:206]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:206} \\
+\end{longtable}
+\end{hftable}
+
+The exceptions of \code{std::filesystem} are of type \code{std::\cbb{}filesystem::\cbb{}filesystem\_\cbb{}error}, which is derived from \code{std::runtime\_error} \hftag{general knowledge}. \code{gen\_lst\_general} reports them as \code{std::runtime\_error}.
+
+The checks of the first five rows come before any file or directory is removed or created\srcgroup{\src[include/General/Generate.hxx:143]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:143\hfhyph{}148}}. A channel that stops at one of them leaves the output directory unchanged. The tests \code{generate\_\cbb{}flavor\_\cbb{}mismatch}, \code{generate\_\cbb{}invalid\_\cbb{}hadron} and \code{generate\_\cbb{}no\_\cbb{}overwrite} check this (\secref{8.3}{Section~8.3}{}).
+
+Two of the checks cannot fail for a row that passed \code{validate()}:
+
+\begin{itemize}
+\tightlist
+\item
+  The number of packed indices of an element is 3 for \code{baryon\_Cg5} and 2 for the meson kinds\srcgroup{\src[include/General/Chi.hxx:65]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:65}\srcsep \src[include/General/Chi.hxx:87]{:87}}. \code{validate()} requires 3 slots for a baryon and 2 for a meson, and the factory function ties the \code{ChiKind} to the kind (\secref{2.2}{Section~2.2}{}, \secref{4.5}{Section~4.5}{}). The test \code{build\_cd\_length} reaches the check by calling \code{build\_looplist} directly with a baryon of two slots\srcgroup{\src[progs/test_general.cxx:354]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:354\hfhyph{}361}}.
+\item
+  For one channel, \code{spin\_str} takes a fixed number of digits from each source hadron (\secref{7.2}{Section~7.2}{}). Different pairs of source spins therefore give different file names.
+\end{itemize}
+
+With the existing output of the channel \code{Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_} and without \code{--overwrite}, the program printed the four log lines up to \code{perm rows per source term} and then (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_}):
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+gen_lst_general: 0 channels succeeded, 1 failed
+  FAILED Jpsi__PiP___Jpsi__PiP__: std::runtime_error: generate_looplist:
+    Jpsi__PiP___Jpsi__PiP__: output files exist and overwrite is not set:
+    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.0,
+    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.1,
+    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.2,
+    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/info.txt
+\end{Verbatim}
+\end{hfcode}
+
+The exit code was 1.
+
+A failure after the first file was written leaves the list files written up to that point. \code{info.txt} is written after all list files\srcgroup{\src[include/General/Generate.hxx:150]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:150\hfhyph{}206}}. A channel directory without \code{info.txt} therefore belongs to an incomplete run. With \code{--overwrite}, an existing \code{info.txt} is removed before the first list file is written\srcgroup{\src[include/General/Generate.hxx:143]{:143\hfhyph{}146}}. A \code{.tmp} file of a failed write is not removed\srcgroup{\src[include/General/HalFormat.hxx:106]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:106\hfhyph{}121}}.
+
+\setcounter{chapter}{6}
+\chapter{Output}\label{sec:7}
+
+\setcounter{section}{0}
+\section{Directory layout}\label{sec:7.1}
+
+For one channel, \code{generate\_looplist} writes\srcgroup{\src[include/General/Generate.hxx:40]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:40\hfhyph{}48}\srcsep \src[include/General/Generate.hxx:113]{:113\hfhyph{}114}}:
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+<opath>/
+└─ loop.<K_uca>.lst/
+   ├─ info.txt
+   └─ spinor_rela/
+      └─ perm_full/
+         ├─ loop_lst.<spin_str>      one file per pair of source spins
+         └─ ...
+\end{Verbatim}
+\end{hfcode}
+
+hadron\_force opens the file \code{./\cb{}<rfile\_\cbb{}uca>/\cb{}<src\_\cbb{}op\_\cbb{}str>/\cb{}<perm\_\cbb{}dir>/\cb{}loop\_\cbb{}lst.<src\_\cbb{}spin\_\cbb{}str>} (the hadron\_force manual, Sec.~7.7). In that path, \code{src\_op\_str} is \code{spinor\_rela} for the relativistic source and \code{perm\_dir} is \code{perm\_full} (the hadron\_force manual, Sec.~7.7). The directory \code{loop.<K\_uca>.lst} is the last component of \code{rfile\_uca}.
+
+\setcounter{section}{1}
+\section{\texorpdfstring{File names: \code{spin\_str}}{File names: spin\_str}}\label{sec:7.2}
+
+\code{spin\_\cbb{}str(\cbb{}source,\cbb{} i\_\cbb{}spin1,\cbb{} i\_\cbb{}spin2)} is the spinor digits of \(H'_1\) and \(H'_2\), followed by the vector digits of \(H'_1\) and \(H'_2\)\srcgroup{\src[include/General/Generate.hxx:32]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:32\hfhyph{}38}}. If the result is empty, it is \code{0}\srcgroup{\src[include/General/Generate.hxx:37]{:37}}. The digits of one hadron come from \code{chi\_spin\_digits}\srcgroup{\src[include/General/Chi.hxx:92]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:92\hfhyph{}101}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{49.8pt}>{\raggedright\arraybackslash}p{129.3pt}>{\raggedright\arraybackslash}p{96.6pt}@{}}
+\toprule
+\hfth{\code{ChiKind}} & \hfth{Spinor digit} & \hfth{Vector digit} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{\code{ChiKind}} & \hfth{Spinor digit} & \hfth{Vector digit} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{baryon\_\cbb{}Cg5} & \(\alpha'=\) \code{i\_\cbb{}spin} (\(0,\dots,3\)) & none \\
+\hfrowrule
+\code{meson\_\cbb{}g5} & none & none \\
+\hfrowrule
+\code{meson\_\cbb{}gk} & none & \(k'-1=\) \code{i\_\cbb{}spin} (\(0,1,2\)) \\
+\end{longtable}
+\end{hftable}
+
+Examples checked by the test \code{spin\_str\_and\_paths}\srcgroup{\src[progs/test_general.cxx:580]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:580\hfhyph{}589}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{82.5pt}>{\raggedright\arraybackslash}p{96.6pt}>{\raggedright\arraybackslash}p{49.8pt}@{}}
+\toprule
+\hfth{Source} & \hfth{\code{i\_\cbb{}spin1}, \code{i\_\cbb{}spin2}} & \hfth{\code{spin\_\cbb{}str}} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Source} & \hfth{\code{i\_\cbb{}spin1}, \code{i\_\cbb{}spin2}} & \hfth{\code{spin\_\cbb{}str}} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+Proton DM & 2, 0 & \code{2} \\
+\hfrowrule
+Proton Neutron & 1, 3 & \code{13} \\
+\hfrowrule
+rho rho & 0, 2 & \code{02} \\
+\hfrowrule
+Jpsi pi & 1, 0 & \code{1} \\
+\hfrowrule
+pi pi & 0, 0 & \code{0} \\
+\hfrowrule
+LambdaC Dstarbar0 & 3, 1 & \code{31} \\
+\end{longtable}
+\end{hftable}
+
+The hadron\_force manual describes \code{src\_spin\_str} as one digit per source spin index, with the spinor digits before the vector digits (the hadron\_force manual, Sec.~7.7). For the vector index of a vector meson, hadron\_force adds no offset to the digit (the hadron\_force manual, Sec.~7.7).
+
+The loop over source spins runs over \code{i\_spin1} outside and \code{i\_spin2} inside\srcgroup{\src[include/General/Generate.hxx:150]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:150\hfhyph{}151}}. Each channel has \code{n\_spin1 * n\_spin2} files, with \code{n\_spin} from \secref{2.2}{Section~2.2}{}\srcgroup{\src[include/General/TwoHadron.hxx:58]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:58\hfhyph{}59}}.
+
+\setcounter{section}{2}
+\section{Byte layout of a list file}\label{sec:7.3}
+
+\code{hal\_bytes} builds the image of one file\srcgroup{\src[include/General/HalFormat.hxx:71]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:71\hfhyph{}102}}. All numbers are big-endian. The image does not depend on the byte order of the machine {\hftagcolor (code comment: \src[include/General/HalFormat.hxx:46]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:46\hfhyph{}47})}. Integers are split by shifts, and doubles are written through their 64-bit pattern\srcgroup{\src[include/General/HalFormat.hxx:48]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:48\hfhyph{}69}}.
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{84.9pt}>{\raggedright\arraybackslash}p{73.2pt}>{\raggedright\arraybackslash}p{261.9pt}@{}}
+\toprule
+\hfth{Offset (bytes)} & \hfth{Size (bytes)} & \hfth{Content} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Offset (bytes)} & \hfth{Size (bytes)} & \hfth{Content} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+0 & 4 & \(n_q\), unsigned 32-bit \\
+\hfrowrule
+4 & 8 & number of elements \(N\), unsigned 64-bit \\
+\hfrowrule
+12 & 4 & checksum of the index bytes \\
+\hfrowrule
+16 & 4 & checksum of the coefficient bytes \\
+\hfrowrule
+20 & \(n_q N\) & packed indices \({\rm cd}(\xi'_1),\dots,{\rm cd}(\xi'_{n_q})\) of each
+element, one byte each, element by element \\
+\hfrowrule
+\(20+n_qN\) & \(16N\) & real part and imaginary part of each coefficient, IEEE-754 doubles \\
+\end{longtable}
+\end{hftable}
+
+The file size is \(20+(n_q+16)N\) bytes. An empty list gives a file of 20 bytes. \code{hal\_bytes} calls \code{LoopList::\cbb{}validate()}, which bounds every packed index by \(n_c n_d\)\srcgroup{\src[include/General/HalFormat.hxx:73]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:73\hfhyph{}75}\srcsep \src[include/Core/LoopList.hxx:99]{include/\cb{}Core/\cb{}LoopList.\cbb{}hxx\cbc{}:99\hfhyph{}126}}.
+
+The checksum \code{crc1} uses the polynomial \code{0x04C11DB7}, the initial value \code{0xFFFFFFFF}, the most significant bit first, and inverts all bits at the end\srcgroup{\src[include/General/HalFormat.hxx:25]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:25\hfhyph{}44}}. Its value for the nine bytes \code{123456789} is \code{0xFC891918}\srcgroup{\src[progs/test_general.cxx:476]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:476\hfhyph{}480}}. These parameters are those of the CRC called CRC-32/BZIP2 \hftag{general knowledge}. The hadron\_force manual describes the same header, the same element layout and a comparison of both checksums by \code{crc1} when hadron\_force reads a list (the hadron\_force manual, Sec.~7.7).
+
+\code{load\_hal} reads a file back\srcgroup{\src[include/General/HalFormat.hxx:123]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:123\hfhyph{}174}}. It is used by the tests. It throws \code{std::runtime\_error} when the file cannot be opened or read, when it is shorter than 20 bytes, when its size differs from \(20+(n_q+16)N\), or when a checksum differs from the header\srcgroup{\src[include/General/HalFormat.hxx:127]{:127\hfhyph{}161}}. At the end it calls \code{LoopList::\cbb{}validate()}\srcgroup{\src[include/General/HalFormat.hxx:172]{:172}}. That function throws \code{std::\cbb{}invalid\_\cbb{}argument} when \(n_q\) is not positive, and \code{std::out\_of\_range} when a packed index is outside \(0\le{\rm cd}<12\)\srcgroup{\src[include/Core/LoopList.hxx:99]{include/\cb{}Core/\cb{}LoopList.\cbb{}hxx\cbc{}:99\hfhyph{}126}}.
+
+\setcounter{section}{3}
+\section{\texorpdfstring{\code{info.txt}}{info.txt}}\label{sec:7.4}
+
+\code{info.txt} has one \code{key = value} line per item\srcgroup{\src[include/General/Generate.hxx:163]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:163\hfhyph{}195}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{96.6pt}>{\raggedright\arraybackslash}p{333.4pt}@{}}
+\toprule
+\hfth{Key} & \hfth{Value} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Key} & \hfth{Value} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{list\_\cbb{}form} & \code{full} \\
+\hfrowrule
+\code{uca\_\cbb{}name} & \(K_{\rm uca}\) \\
+\hfrowrule
+\code{sink}, \code{source} & names of the two hadrons \\
+\hfrowrule
+\code{slots} & slot flavors \(f\) \\
+\hfrowrule
+\code{n\_\cbb{}H1}, \code{n\_\cbb{}H2} & \(n_{H_1}\), \(n_{H_2}\) \\
+\hfrowrule
+\code{size\_\cbb{}G\_\cbb{}H1}, \code{size\_\cbb{}G\_\cbb{}H2} & \(\lvert G_{H_1}\rvert\), \(\lvert G_{H_2}\rvert\) \\
+\hfrowrule
+\code{kappa} & \(\kappa\) \\
+\hfrowrule
+\code{source\_\cbb{}term} & one line per source term: \code{c=} and \code{q=} \\
+\hfrowrule
+\code{W} & the rows of \(W\) (\secref{3.4}{Section~3.4}{}) \\
+\hfrowrule
+\code{perm} & one line per row of the permutation table: \code{idx=} (0-based
+\(p_j-1\)) and \code{value=} (\(v\)) \\
+\hfrowrule
+\code{file} & one line per list file: file name, the two source spins as text,
+\code{n\_\cbb{}entries}, \code{n\_\cbb{}dropped},
+\code{max\_\cbb{}abs\_\cbb{}dropped}, \code{min\_\cbb{}abs\_\cbb{}kept},
+\code{crc\_\cbb{}idx}, \code{crc\_\cbb{}coeff} \\
+\hfrowrule
+\code{revision} & \code{GENERAL\_\cbb{}GIT\_\cbb{}REVISION} (\secref{6.1}{Section~6.1}{}) \\
+\hfrowrule
+\code{compiler} & the macro \code{\_\_\cbb{}VERSION\_\_} of the compiler \\
+\hfrowrule
+\code{created} & local time of the run, \code{\%Y-\%m-\%dT\%H:\%M:\%S\%z} \\
+\end{longtable}
+\end{hftable}
+
+The source spins are written by \code{chi\_spin\_text}: \code{alp=<alpha'>}, \code{gamma\_5}, or \code{gamma\_<k'>}\srcgroup{\src[include/General/Chi.hxx:103]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:103\hfhyph{}112}}. The checksums are the header values of the file, as eight hexadecimal digits\srcgroup{\src[include/General/Generate.hxx:78]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:78\hfhyph{}82}\srcsep \src[include/General/Generate.hxx:188]{:188\hfhyph{}189}}. Floating-point values are written with \code{\%.17g}, except the coefficients of the key \code{W}, which are written with \code{\%+.4f}\srcgroup{\src[include/General/WTensor.hxx:48]{include/\cb{}General/\cb{}WTensor.\cbb{}hxx\cbc{}:48}}.
+
+The \code{info.txt} of \code{LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ} is (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}):
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+list_form = full
+uca_name = LambC_DbarZ_LambC_DbarZ
+sink = LambdaC Dbar0
+source = LambdaC Dbar0
+slots = (c, d, u, u, cbar)
+n_H1 = 1
+n_H2 = 1
+size_G_H1 = 1
+size_G_H2 = 1
+kappa = 1
+source_term = c=0.40824829046386307 q=(c, d, u, u, cbar)
+source_term = c=0.40824829046386307 q=(u, c, d, u, cbar)
+source_term = c=-0.81649658092772615 q=(d, u, c, u, cbar)
+W = +0.4082*{12345} +0.4082*{31245} -0.8165*{23145}
+perm = idx=(0, 1, 2, 3, 4) value=0.40824829046386307
+perm = idx=(0, 1, 3, 2, 4) value=-0.40824829046386307
+perm = idx=(2, 0, 1, 3, 4) value=0.40824829046386307
+perm = idx=(3, 0, 1, 2, 4) value=-0.40824829046386307
+perm = idx=(1, 2, 0, 3, 4) value=-0.81649658092772615
+perm = idx=(1, 3, 0, 2, 4) value=0.81649658092772615
+file = loop_lst.0 alp=0 gamma_5 n_entries=1056 n_dropped=186 max_abs_dropped=0
+    min_abs_kept=0.40824829046386307 crc_idx=13C11413 crc_coeff=6C0624C9
+file = loop_lst.1 alp=1 gamma_5 n_entries=1056 n_dropped=186 max_abs_dropped=0
+    min_abs_kept=0.40824829046386307 crc_idx=C0967AC8 crc_coeff=171FAA9D
+file = loop_lst.2 alp=2 gamma_5 n_entries=1056 n_dropped=186 max_abs_dropped=0
+    min_abs_kept=0.40824829046386307 crc_idx=EC339F87 crc_coeff=644000E0
+file = loop_lst.3 alp=3 gamma_5 n_entries=1056 n_dropped=186 max_abs_dropped=0
+    min_abs_kept=0.40824829046386307 crc_idx=54612DB2 crc_coeff=975E7BDB
+revision = b4818df829b3d13ad767b4870613b48886799118
+compiler = 16.2.0
+created = 2026-12-19T22:56:09+0900
+\end{Verbatim}
+\end{hfcode}
+
+\setcounter{section}{4}
+\section{\texorpdfstring{How files are written, and \code{--overwrite}}{How files are written, and --overwrite}}\label{sec:7.5}
+
+Each list file is written to \code{<path>.tmp} and then renamed to \code{<path>}\srcgroup{\src[include/General/HalFormat.hxx:104]{include/\cb{}General/\cb{}HalFormat.\cbb{}hxx\cbc{}:104\hfhyph{}121}}. \code{info.txt} is written in the same way, after all list files of the channel\srcgroup{\src[include/General/Generate.hxx:197]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:197\hfhyph{}206}}. A file with the final name is therefore complete.
+
+Without \code{--overwrite}, all target paths of the channel are checked before anything is created\srcgroup{\src[include/General/Generate.hxx:133]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:133\hfhyph{}141}}. If one exists, the channel stops and no file of the channel changes (\secref{6.5}{Section~6.5}{}).
+
+With \code{--overwrite}:
+
+\begin{enumerate}
+\tightlist
+\item
+  an existing \code{info.txt} of the channel is removed, and the log shows \code{removed <path>}\srcgroup{\src[include/General/Generate.hxx:142]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:142\hfhyph{}146}};
+\item
+  each list file is written and renamed over the existing file;
+\item
+  \code{info.txt} is written last.
+\end{enumerate}
+
+Files in the channel directory that the run does not write are not removed. The code has no other call that removes a file\srcgroup{\src[include/General/Generate.hxx:68]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:68\hfhyph{}208}}.
+
+\setcounter{section}{5}
+\section{Number of elements per file}\label{sec:7.6}
+
+The run of all channels wrote these numbers of elements \(N\) (\code{n\_entries}) and dropped elements (\code{n\_dropped}) (output of \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out}):
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{169.5pt}>{\raggedright\arraybackslash}p{20.5pt}>{\raggedright\arraybackslash}p{164.2pt}>{\raggedright\arraybackslash}p{55.6pt}@{}}
+\toprule
+\hfth{\(K_{\rm uca}\)} & \hfth{\(n_q\)} & \hfth{\code{n\_\cbb{}entries}} & \hfth{\code{n\_\cbb{}dropped}} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{\(K_{\rm uca}\)} & \hfth{\(n_q\)} & \hfth{\code{n\_\cbb{}entries}} & \hfth{\code{n\_\cbb{}dropped}} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{ProtDM\_\_\_\_\cbb{}ProtDM} & 5 & 924 & 42 \\
+\hfrowrule
+\code{NeutDbarZ\_\_\_\_\cbb{}ProtDM} & 5 & 924 & 42 \\
+\hfrowrule
+\code{JpsiJpsi\_\cbb{}JpsiJpsi} & 4 & 264 (\code{00}, \code{11}, \code{22}); 120 (\code{01}, \code{10}); 480
+(other 4) & 12; 156; 48 \\
+\hfrowrule
+\code{Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_} & 4 & 144 & 0 \\
+\hfrowrule
+\code{Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_} & 6 & 0 (\code{00}, \code{11}, \code{22}, \code{33}); 11088 (other 12) & 7758; 2664 \\
+\hfrowrule
+\code{Prot\_\_\cbb{}Neut\_\_\cbb{}Prot\_\_\cbb{}Neut\_} & 6 & 9432 (\code{01}, \code{10}, \code{23}, \code{32}); 8316 (other 12) & 1512; 1998 \\
+\hfrowrule
+\code{LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ},
+\code{SgCPP\_\cbb{}DM\_\_\_\_\cbb{}LambC\_\cbb{}DbarZ} & 5 & 1056 & 186 \\
+\hfrowrule
+\code{LambC\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DM\_\_\_},
+\code{SgCPP\_\cbb{}DM\_\_\_\_\cbb{}SgCPP\_\cbb{}DM\_\_\_} & 5 & 504 & 0 \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DbarZ} & 5 & 1260 & 126 \\
+\hfrowrule
+\code{LambC\_\cbb{}DstbZ\_\cbb{}LambC\_\cbb{}DstbZ},
+\code{SgCPP\_\cbb{}DstM\_\_\cbb{}LambC\_\cbb{}DstbZ} & 5 & 1056 & 186 \\
+\hfrowrule
+\code{LambC\_\cbb{}DstbZ\_\cbb{}SgCPP\_\cbb{}DstM\_},
+\code{SgCPP\_\cbb{}DstM\_\_\cbb{}SgCPP\_\cbb{}DstM\_} & 5 & 504 & 0 \\
+\hfrowrule
+\code{SgCPP\_\cbb{}DstbZ\_\cbb{}SgCPP\_\cbb{}DstbZ} & 5 & 1260 & 126 \\
+\end{longtable}
+\end{hftable}
+
+Where one value is given, it holds for every file of the channel. The four files of \code{Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_} with equal source spins have 0 elements and a size of 20 bytes. The test \code{element\_counts} checks \code{n\_entries} for these files only: every file of the first six rows of the table, \code{loop\_lst.0} of the five rows with a pseudoscalar meson, and \code{loop\_lst.00}, \code{loop\_lst.01} and \code{loop\_lst.02} of the five rows with a vector meson\srcgroup{\src[progs/test_general.cxx:310]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:310\hfhyph{}338}}. The test \code{build\_stats} checks \code{n\_dropped} for \code{loop\_lst.0} of \code{ProtDM\_\_\_\_ProtDM}, \code{loop\_lst.00} of \code{Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_} and \code{loop\_lst.0} of \code{Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_}\srcgroup{\src[progs/test_general.cxx:340]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:340\hfhyph{}351}}. The other values of the table come from the run only, and no test requires them.
+
+\setcounter{chapter}{7}
+\chapter{Tests and reference data}\label{sec:8}
+
+\setcounter{section}{0}
+\section{\texorpdfstring{\code{make check}}{make check}}\label{sec:8.1}
+
+\code{make check} builds \code{test\_general} and runs it without options\srcgroup{\src[Makefile:32]{Makefile\cbc{}:32\hfhyph{}33}}. Each test prints \code{PASS <name>}, \code{FAIL <name> (\cbb{}<k> checks failed)} or \code{SKIP <name> (\cbb{}no <option>)}\srcgroup{\src[progs/test_general.cxx:75]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:75\hfhyph{}81}\srcsep \src[progs/test_general.cxx:712]{:712\hfhyph{}719}}. A failed \code{CHECK} prints its file, line and condition\srcgroup{\src[progs/test_general.cxx:37]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:37\hfhyph{}44}}. The last line gives the counts\srcgroup{\src[progs/test_general.cxx:838]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:838\hfhyph{}839}}.
+
+Without options, the two tests that need reference data are skipped. The run printed (output of \code{make check}):
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+SKIP against_legacy_files (no --legacy-dir)
+SKIP against_hadron_force_files (no --hf-dir)
+test_general: 0 failed, 28 passed, 2 skipped
+\end{Verbatim}
+\end{hfcode}
+
+With both directories, no test is skipped (output of \code{./\cb{}test\_\cbb{}general --legacy-dir uca\_\cbb{}lst --hf-dir <dir>}). Here \code{uca\_lst/} is the untracked directory of \secref{0.4}{Section~0.4}{}, and \code{<dir>} is the directory of \secref{8.5}{Section~8.5}{}:
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+PASS against_legacy_files
+PASS against_hadron_force_files
+test_general: 0 failed, 30 passed, 0 skipped
+\end{Verbatim}
+\end{hfcode}
+
+\setcounter{section}{1}
+\section{\texorpdfstring{Options of \code{test\_general}}{Options of test\_general}}\label{sec:8.2}
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{171.1pt}>{\raggedright\arraybackslash}p{258.8pt}@{}}
+\toprule
+\hfth{Form} & \hfth{Action} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Form} & \hfth{Action} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{./\cb{}test\_\cbb{}general} & runs all tests; the two reference tests are skipped \\
+\hfrowrule
+\code{./\cb{}test\_\cbb{}general --legacy-dir <dir>} & also runs \code{against\_\cbb{}legacy\_\cbb{}files} with the 52 files in
+\code{<dir>} (\secref{8.4}{Section~8.4}{}) \\
+\hfrowrule
+\code{./\cb{}test\_\cbb{}general --hf-dir <dir>} & also runs \code{against\_\cbb{}hadron\_\cbb{}force\_\cbb{}files} with
+the hadron\_force lists in \code{<dir>} (\secref{8.5}{Section~8.5}{}) \\
+\hfrowrule
+\code{./\cb{}test\_\cbb{}general --write-small-list <dir>} & writes \code{small.\cbb{}bin} and \code{small.\cbb{}hal} into
+\code{<dir>} and runs no test (\secref{8.6}{Section~8.6}{});
+\code{<dir>} must exist \\
+\end{longtable}
+\end{hftable}
+
+\code{--legacy-dir} and \code{--hf-dir} may be combined\srcgroup{\src[progs/test_general.cxx:794]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:794\hfhyph{}806}}. Any other argument, a missing value or a repeated option prints a usage text and exits with code 2\srcgroup{\src[progs/test_general.cxx:802]{:802\hfhyph{}804}}. The exit code is 1 if a test failed and 0 otherwise\srcgroup{\src[progs/test_general.cxx:840]{:840}}.
+
+With a missing \code{<dir>}, \code{--write-small-list} printed \code{terminate called after throwing an instance of 'std::\cbb{}runtime\_\cbb{}error'} and \code{what():  save\_\cbb{}binary: cannot open file}, and ended with code 134 (output of \code{./\cb{}test\_\cbb{}general --write-small-list <dir>}). The exception comes from \code{LoopList::\cbb{}save\_\cbb{}binary}, which \code{write\_small\_list} calls outside any \code{try} block\srcgroup{\src[progs/test_general.cxx:702]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:702\hfhyph{}706}\srcsep \src[progs/test_general.cxx:790]{:790\hfhyph{}793}}.
+
+A test fails if a \code{CHECK} fails or if it throws \code{std::\cbb{}invalid\_\cbb{}argument}, \code{std::out\_of\_range} or \code{std::runtime\_error}\srcgroup{\src[progs/test_general.cxx:60]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:60\hfhyph{}82}}. Exceptions of other types terminate the program {\hftagcolor (code comment: \src[progs/test_general.cxx:59]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:59})}. Tests that write files use a new directory with a random name under the temporary directory of the system and remove it at the end\srcgroup{\src[progs/test_general.cxx:448]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:448\hfhyph{}457}\srcsep \src[progs/test_general.cxx:546]{:546\hfhyph{}553}}.
+
+\setcounter{section}{2}
+\section{The tests}\label{sec:8.3}
+
+The tests run in the order of \code{main}\srcgroup{\src[progs/test_general.cxx:807]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:807\hfhyph{}836}}.
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{91.9pt}>{\raggedright\arraybackslash}p{156.1pt}>{\raggedright\arraybackslash}p{171.9pt}@{}}
+\toprule
+\hfth{Group} & \hfth{Tests} & \hfth{What they check} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{Group} & \hfth{Tests} & \hfth{What they check} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+orderings & \code{sign\_\cbb{}of}, \code{enumerate\_\cbb{}G},
+\code{matching\_\cbb{}orderings} & signs of fixed permutations; \(\lvert G\rvert\) for six slot lists (2,
+2, 6, 4, 48, 36); orderings of one source term; empty result for
+different flavors or lengths \\
+\hfrowrule
+source coefficients & \code{chi\_\cbb{}counts}, \code{chi\_\cbb{}elements},
+\code{chi\_\cbb{}spin\_\cbb{}labels} & 24 and 12 non-zero elements; values of fixed elements; digits and texts
+of the spins; \code{std::\cbb{}out\_\cbb{}of\_\cbb{}range} for
+\code{i\_\cbb{}spin} out of range \\
+\hfrowrule
+tables & \code{catalog}, \code{kappa\_\cbb{}and\_\cbb{}slots},
+\code{uca\_\cbb{}names}, \code{hadron\_\cbb{}validate} & fields of some hadrons; \code{validate()} of every row; \(\kappa\) of
+the 16 rows; the 16 names and no duplicate; four invalid hadrons
+rejected \\
+\hfrowrule
+formula & \code{W\_\cbb{}rows}, \code{perms\_\cbb{}hidden\_\cbb{}charm},
+\code{perms\_\cbb{}existing\_\cbb{}tables} & rows of \(W\) and permutation tables of the five hidden-charm channels
+with a pseudoscalar meson; permutation tables of the six legacy channels
+equal to \code{include/\cb{}PermutationTables.\cbb{}hxx} \\
+\hfrowrule
+lists & \code{element\_\cbb{}counts}, \code{build\_\cbb{}stats},
+\code{build\_\cbb{}cd\_\cbb{}length},
+\code{sparse\_\cbb{}against\_\cbb{}dense} & \code{n\_\cbb{}entries} of some files of \secref{7.6}{Section~7.6}{},
+which \secref{7.6}{Section~7.6}{} names; the statistics of
+\secref{3.6}{Section~3.6}{}; the check of the element length; agreement
+with the dense evaluation \\
+\hfrowrule
+format & \code{crc1}, \code{hal\_\cbb{}bytes}, \code{hal\_\cbb{}roundtrip},
+\code{hal\_\cbb{}corrupted} & checksum values; the 80 bytes of a fixed list and the 20 bytes of an
+empty list; write and read back; a changed byte and a missing byte are
+rejected by \code{load\_\cbb{}hal} \\
+\hfrowrule
+generation & \code{duplicate\_\cbb{}paths},
+\code{spin\_\cbb{}str\_\cbb{}and\_\cbb{}paths},
+\code{generate\_\cbb{}channel},
+\code{generate\_\cbb{}no\_\cbb{}overwrite},
+\code{generate\_\cbb{}overwrite\_\cbb{}failure},
+\code{generate\_\cbb{}flavor\_\cbb{}mismatch},
+\code{generate\_\cbb{}invalid\_\cbb{}hadron} & paths and \code{spin\_\cbb{}str}; files and \code{info.\cbb{}txt} of one
+channel; the behaviour of \secref{6.5}{Section~6.5}{} and
+\secref{7.5}{Section~7.5}{} without and with \code{--overwrite}; nothing
+written for a flavor mismatch or an invalid hadron \\
+\hfrowrule
+references & \code{against\_\cbb{}legacy\_\cbb{}files},
+\code{against\_\cbb{}hadron\_\cbb{}force\_\cbb{}files} & \secref{8.4}{Section~8.4}{} and \secref{8.5}{Section~8.5}{} \\
+\end{longtable}
+\end{hftable}
+
+The expected rows of \code{W\_rows} are the \(W\) of the five channels in the note, Sec.~7.2\srcgroup{\src[progs/test_general.cxx:253]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:253\hfhyph{}263}}.
+
+\code{sparse\_\cbb{}against\_\cbb{}dense} compares \code{build\_looplist} with \code{eval\_dense} at every \(\xi'\) of the \(12^{n_q}\) index tuples\srcgroup{\src[progs/test_general.cxx:363]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:363\hfhyph{}398}}. Where the dense value has \(\lvert\cdot\rvert\ge\) \code{eps\_coef}, the two values must differ by less than \(10^{-12}\). Elsewhere the list must have no element. The test covers every row of the table and every pair of source spins. For \(n_q=6\) it covers only the pairs (0, 0) and (0, 1)\srcgroup{\src[progs/test_general.cxx:400]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:400\hfhyph{}420}}.
+
+\code{generate\_\cbb{}overwrite\_\cbb{}failure} replaces one list file by a non-empty directory and runs \code{generate\_looplist} with \code{--overwrite}\srcgroup{\src[progs/test_general.cxx:652]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:652\hfhyph{}669}}. The run must throw \code{std::runtime\_error} and leave no \code{info.txt}.
+
+\setcounter{section}{3}
+\section{Reference files of the legacy program}\label{sec:8.4}
+
+The 52 files of the legacy program are not in the repository. \code{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh <outdir>} rebuilds them\srcgroup{\src[progs/make_legacy_reference.sh:1]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:1\hfhyph{}54}}:
+
+\begin{enumerate}
+\tightlist
+\item
+  It adds a detached \code{git worktree} of commit \code{e698fc9} in a new temporary directory\srcgroup{\src[progs/make_legacy_reference.sh:26]{:26\hfhyph{}38}}.
+\item
+  In the worktree, it compiles \code{progs/gen\_lst.cxx} with \code{\$\{CXX:-g++\} -std=c++17 -O3 -fopenmp} and, if \code{BOOST\_INC} is set, \code{-I"\$BOOST\_INC"}, and runs it\srcgroup{\src[progs/make_legacy_reference.sh:40]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:40\hfhyph{}45}}.
+\item
+  It copies the files \code{uca\_lst/lst\_*} to \code{<outdir>} and checks that there are 52\srcgroup{\src[progs/make_legacy_reference.sh:47]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:47\hfhyph{}54}}.
+\item
+  On exit it removes the worktree and the temporary directory, also after a failure\srcgroup{\src[progs/make_legacy_reference.sh:30]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:30\hfhyph{}36}}.
+\end{enumerate}
+
+The script stops with code 2 for a wrong number of arguments\srcgroup{\src[progs/make_legacy_reference.sh:16]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:16\hfhyph{}19}}. It stops with code 1 if \code{<outdir>} is a non-empty directory\srcgroup{\src[progs/make_legacy_reference.sh:21]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:21\hfhyph{}24}} or if the number of copied files is not 52\srcgroup{\src[progs/make_legacy_reference.sh:51]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:51\hfhyph{}54}}. The script runs under \code{set -euo pipefail}\srcgroup{\src[progs/make_legacy_reference.sh:14]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:14}}. Any other command that fails, such as \code{git worktree add}, the compilation or the run of the legacy program, stops the script with the exit code of that command \hftag{general knowledge}. \code{CXX} must support OpenMP {\hftagcolor (code comment: \src[progs/make_legacy_reference.sh:9]{progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh\cbc{}:9})}. The legacy code includes \code{boost/format.hpp}\srcgroup{\src[include/LoadCore.hxx:8]{include/\cb{}LoadCore.\cbb{}hxx\cbc{}:8}}.
+
+On the machine of \secref{0.4}{Section~0.4}{}, the run without \code{BOOST\_INC} stopped at \code{fatal error: boost/\cb{}format.\cbb{}hpp: No such file or directory} and ended with code 1 (output of \code{bash progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh <outdir>}). With \code{BOOST\_INC} set to the directory that contains \code{boost/}, it printed \code{copied 52 files to <outdir>} and ended with code 0. The 52 files were identical to those of \code{uca\_lst/} (output of \code{diff -rq uca\_\cbb{}lst <outdir>}).
+
+Procedure:
+
+\begin{enumerate}
+\tightlist
+\item
+  Run \code{BOOST\_\cbb{}INC=<dir> bash progs/\cb{}make\_\cbb{}legacy\_\cbb{}reference.\cbb{}sh <outdir>}, with \code{<outdir>} absent or empty.
+\item
+  Run \code{./\cb{}test\_\cbb{}general --legacy-dir <outdir>}.
+\end{enumerate}
+
+\code{against\_\cbb{}legacy\_\cbb{}files} reads each legacy file with \code{LoopList::\cbb{}load\_\cbb{}binary} and compares it with \code{build\_looplist} for the same row and spins\srcgroup{\src[progs/test_general.cxx:741]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:741\hfhyph{}768}}. The comparison requires the same set of index tuples, and coefficients that differ by at most \(10^{-12}\) in absolute value\srcgroup{\src[progs/test_general.cxx:731]{:731\hfhyph{}739}\srcsep \src[progs/test_general.cxx:436]{:436\hfhyph{}447}}. It requires 52 compared files\srcgroup{\src[progs/test_general.cxx:767]{:767}}. The legacy file names are \code{lst\_<stem>.<d1><d2>}, with one digit per source hadron: \(\alpha'\) for a baryon, \(k'\) for a vector meson and \code{5} for a pseudoscalar meson\srcgroup{\src[progs/test_general.cxx:721]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:721\hfhyph{}729}\srcsep \src[progs/test_general.cxx:743]{:743\hfhyph{}756}}.
+
+\setcounter{section}{4}
+\section{Lists shipped with hadron\_force}\label{sec:8.5}
+
+The directory \code{loop.\cbb{}lst.\cbb{}BM/\cb{}loop.2b\_\_\_\_\_\_\_\cbb{}.\cbb{}lst} of hadron\_force holds lists in the format of \secref{7.3}{Section~7.3}{}. \code{against\_\cbb{}hadron\_\cbb{}force\_\cbb{}files} reads two of its channel directories with \code{load\_hal} and compares them with \code{build\_looplist}, with the tolerance \(10^{-12}\) on each coefficient\srcgroup{\src[progs/test_general.cxx:770]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:770\hfhyph{}787}}:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{157.0pt}>{\raggedright\arraybackslash}p{136.2pt}>{\raggedright\arraybackslash}p{126.6pt}@{}}
+\toprule
+\hfth{hadron\_force directory} & \hfth{Files} & \hfth{Compared with} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{hadron\_force directory} & \hfth{Files} & \hfth{Compared with} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{loop.\cbb{}ProtDM\_\_\_\_\cbb{}ProtDM.\cbb{}lst/\cb{}spinor\_\cbb{}rela/\cb{}perm\_\cbb{}full} & \code{loop\_\cbb{}lst.0}, \code{loop\_\cbb{}lst.1} & row \code{ProtDM\_\_\_\_\cbb{}ProtDM} \\
+\hfrowrule
+\code{loop.\cbb{}JpsiJpsi\_\cbb{}JpsiJpsi.\cbb{}lst/\cb{}spinor\_\cbb{}rela/\cb{}perm\_\cbb{}full} & \code{loop\_\cbb{}lst.00} to \code{loop\_\cbb{}lst.22} (9 files) & row \code{JpsiJpsi\_\cbb{}JpsiJpsi} (rho rho) \\
+\end{longtable}
+\end{hftable}
+
+The \code{ProtDM\_\_\_\_ProtDM} directory of hadron\_force has only these two files (output of \code{ls}). Run the test with \code{./\cb{}test\_\cbb{}general --hf-dir <dir>}, where \code{<dir>} is the path of \code{loop.\cbb{}lst.\cbb{}BM/\cb{}loop.2b\_\_\_\_\_\_\_\cbb{}.\cbb{}lst}.
+
+The test does not compare the directory \code{loop.\cbb{}NeutDbarZ\_\_\_\_\cbb{}ProtDM.\cbb{}lst} of hadron\_force. Its two files and the generated files have 924 elements each, but the index tuples and coefficients differ (script outside the repository: it read both files of each pair in the format of \secref{7.3}{Section~7.3}{} and compared the elements). The hadron\_force manual states that \code{loop.\cbb{}NeutDbarZ\_\_\_\_\cbb{}ProtDM.\cbb{}lst} is not a correct loop list. It gives as the source a communication from the researcher who requested that manual (the hadron\_force manual, Sec.~4.7 and Sec.~7.7). The hadron\_force manual names \(C^{nD}_{\alpha'}\) the coefficient of formula (49) of a note attached to the wiki of hadron\_force. It reports that \(C^{nD}_{\alpha'}\) has 924 non-zero elements, and that 342 of its index tuples occur in the files of this directory. It also reports that the table of \(C^{nD}_{\alpha'}\) with \(\xi'_1\) and \(\xi'_2\) exchanged agrees with these files in the index tuples and in the values of all 924 elements (the hadron\_force manual, Sec.~7.7).
+
+\setcounter{section}{5}
+\section{The constant bytes of the format test}\label{sec:8.6}
+
+The test \code{hal\_bytes} compares the image of a fixed list of three elements with 80 constant bytes\srcgroup{\src[progs/test_general.cxx:422]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:422\hfhyph{}428}\srcsep \src[progs/test_general.cxx:469]{:469\hfhyph{}475}\srcsep \src[progs/test_general.cxx:481]{:481\hfhyph{}489}}. The constant bytes agree with the output of the conversion code \code{progs/\cb{}LoopWrapper.\cbb{}py} of this repository. The following command rebuilds them with that code and compares them. It needs \code{numpy}. The last line break of the command follows \code{\&\&}. The shell reads the two lines around it as one command. The command is run from the root of the repository after \code{make test\_general}, because it calls \code{./test\_general} and imports from \code{progs}.
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+d=$(mktemp -d) && ./test_general --write-small-list "$d" && python3 -c "
+import sys; sys.path.insert(0, 'progs'); import LoopWrapper as lw
+w = lw.LoopListTransformer.load_original(sys.argv[1] + '/small.bin', endian='=', validate=True)
+w.write_wrapped(sys.argv[1] + '/small.ref', coeff_dtype='>c16', validate=True)" "$d" &&
+cmp "$d/small.hal" "$d/small.ref" && echo identical
+\end{Verbatim}
+\end{hfcode}
+
+\code{--write-small-list} writes the fixed list as \code{small.bin} with \code{LoopList::\cbb{}save\_\cbb{}binary} and as \code{small.hal} with \code{save\_hal}\srcgroup{\src[progs/test_general.cxx:702]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:702\hfhyph{}706}}. The command printed \code{identical} (output of the command above). The file \code{small.hal} had 80 bytes, and its bytes were those of \code{small\_list\_hal} in the test (output of \code{xxd}).
+
+\setcounter{chapter}{8}
+\chapter{Extending the code}\label{sec:9}
+
+\setcounter{section}{0}
+\section{Where the code depends on the kind of hadron}\label{sec:9.1}
+
+The meaning of \code{i\_spin}, the number of its values, the source coefficient and the file-name digits are decided by four functions of \code{include/\cb{}General/\cb{}Chi.\cbb{}hxx}: \code{chi\_n\_spin}, \code{chi\_nonzeros}, \code{chi\_spin\_digits} and \code{chi\_spin\_text}. Each has a \code{switch} over \code{ChiKind} with a \code{default} branch that throws \code{std::logic\_error}\srcgroup{\src[include/General/Chi.hxx:33]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:33\hfhyph{}112}}. Outside these four functions, \code{i\_spin} is only a loop counter from 0 to \code{chi\_n\_spin - 1}\srcgroup{\src[include/General/TwoHadron.hxx:58]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:58\hfhyph{}59}\srcsep \src[include/General/Generate.hxx:116]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:116\hfhyph{}118}\srcsep \src[include/General/Generate.hxx:150]{:150\hfhyph{}151}}.
+
+\code{build\_looplist} uses only the list of non-zero elements of each factor of \(\chi\)\srcgroup{\src[include/General/BuildLoopList.hxx:41]{include/\cb{}General/\cb{}BuildLoopList.\cbb{}hxx\cbc{}:41\hfhyph{}42}}. It does not use the number of elements or the matrix of the factor.
+
+One more \code{switch} over \code{ChiKind} is in the test: \code{legacy\_digit} has no \code{default} branch and throws \code{std::\cbb{}invalid\_\cbb{}argument} after the \code{switch}\srcgroup{\src[progs/test_general.cxx:722]{progs/\cb{}test\_\cbb{}general.\cbb{}cxx\cbc{}:722\hfhyph{}729}}. With \code{-Wall}, GCC warns about a \code{switch} over an enumeration that has no \code{default} and misses an enumerator \hftag{general knowledge}.
+
+\setcounter{section}{1}
+\section{Spin-3/2 baryons}\label{sec:9.2}
+
+The code has no spin-3/2 baryon. Adding one needs these changes:
+
+\begin{hftable}{0.0}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{157.4pt}>{\raggedright\arraybackslash}p{272.5pt}@{}}
+\toprule
+\hfth{File} & \hfth{Change} \\
+\midrule
+\endfirsthead
+\toprule
+\hfth{File} & \hfth{Change} \\
+\midrule
+\endhead
+\hfrowrule
+\endfoot
+\bottomrule
+\endlastfoot
+\code{include/\cb{}General/\cb{}Chi.\cbb{}hxx} & a new \code{ChiKind} value, and a branch for it in the four functions of
+\secref{9.1}{Section~9.1}{} \\
+\hfrowrule
+\code{include/\cb{}Core/\cb{}Invariants.\cbb{}hxx} & the source matrix, if it is not in the table; the table has
+\code{unity}, \(\gamma_1,\dots,\gamma_4\), \(\gamma_5\), \(C\gamma_5\)
+and \(\gamma_5C\)
+\srcgroupinline{\src[include/Core/Invariants.hxx:11]{include/\cb{}Core/\cb{}Invariants.\cbb{}hxx\cbc{}:11\hfhyph{}21}} \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Hadron.\cbb{}hxx} & a factory function that sets the new \code{ChiKind};
+\code{Hadron::\cbb{}baryon} always sets \code{baryon\_\cbb{}Cg5}
+\srcgroupinline{\src[include/General/Hadron.hxx:29]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:29\hfhyph{}33}} \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx} & the hadron constants \\
+\hfrowrule
+\code{include/\cb{}General/\cb{}Channels.\cbb{}hxx} & the channel rows \\
+\hfrowrule
+\code{progs/\cb{}test\_\cbb{}general.\cbb{}cxx} & tests for the new kind, and a branch in \code{legacy\_\cbb{}digit} \\
+\end{longtable}
+\end{hftable}
+
+The following existing checks apply to the new kind:
+
+\begin{itemize}
+\tightlist
+\item
+  the \code{default} branches of \secref{9.1}{Section~9.1}{} stop with \code{std::logic\_error} for a kind without a branch;
+\item
+  \code{require\_i\_spin} stops with \code{std::out\_of\_range} for an \code{i\_spin} outside \code{0 .. chi\_n\_spin - 1}\srcgroup{\src[include/General/Chi.hxx:43]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:43\hfhyph{}49}};
+\item
+  \code{build\_looplist} stops if an element of the new coefficient has a number of packed indices different from the number of slots (\secref{6.5}{Section~6.5}{});
+\item
+  \code{generate\_looplist} stops if two pairs of source spins give the same file name (\secref{6.5}{Section~6.5}{});
+\item
+  \code{Hadron::validate()} checks the slots, the terms and \(n_H\) (\secref{4.5}{Section~4.5}{});
+\item
+  \code{catalog} and \code{sparse\_\cbb{}against\_\cbb{}dense} run on every row of the table. \secref{4.6}{Section~4.6}{} states what they check, and that no test checks \(n_H\), the operator terms, \(\kappa\) or \(W\) of a new row.
+\end{itemize}
+
+Facts in the external documents:
+
+\begin{itemize}
+\tightlist
+\item
+  The note gives the operator and the block of \(\Sigma_c^{*++}\) (the note, App.~C).
+\item
+  The operator of \(\Sigma_c^{*++}\) has a vector index \(k\) and a spinor index, and contains a spin-1/2 component (the note, App.~C).
+\item
+  The note does not treat channels with \(\Sigma_c^{*}\) (the note, App.~C).
+\item
+  In hadron\_force, the decuplet blocks are made by \code{PlusEq\_SigmaSZ\_snk} and carry a vector index and a spinor index (the hadron\_force manual, Sec.~7.4).
+\item
+  When hadron\_force reads a list for a source of the types \code{BB\_DecDec} and \code{BB\_DecOct}, it adds 1 to the digit of the vector index of a decuplet in \code{src\_spin\_str} (the hadron\_force manual, Sec.~7.7).
+\item
+  For \code{BB\_DecOct}, the reading function of hadron\_force fills no index table (the hadron\_force manual, Sec.~7.7).
+\item
+  For \code{BB\_DecDec}, the reading function has no branch (the hadron\_force manual, Sec.~7.7).
+\end{itemize}
+
+Open items:
+
+\begin{itemize}
+\tightlist
+\item
+  the source operator of each spin-3/2 baryon: its matrix, its sign and its terms;
+\item
+  whether a spin-3/2 projection enters the list, and the meaning of \code{i\_spin} in each case;
+\item
+  the value of \(n_H\) for each new hadron;
+\item
+  the digits of \code{spin\_str} for a spin-3/2 baryon combined with a meson;
+\item
+  reference lists for tests: the repository has no list with a spin-3/2 baryon.
+\end{itemize}
+
+\setcounter{section}{2}
+\section{The compressed form of a list}\label{sec:9.3}
+
+The compressed form is defined here as follows. Let \(g\) run over \(G_{H_1}\times G_{H_2}\), acting on the slots. The compressed list keeps one element \(\xi'^{\,\rm rep}\) from each set of elements that are mapped onto each other by these \(g\). The coefficient of \(\xi'^{\,\rm rep}\) is \(\lvert G_{H_1}\rvert\lvert G_{H_2}\rvert\,\mathcal C_{\lambda'}(\xi'^{\,\rm rep})\). The code does not produce this form.
+
+The hadron\_force directory \code{loop.\cbb{}lst.\cbb{}BM/\cb{}loop.2b\_\_\_\_\_\_\_\cbb{}.\cbb{}lst} has lists in a form with fewer elements. Its four files of \code{loop.\cbb{}Prot\_\_\cbb{}Neut\_\_\cbb{}Prot\_\_\cbb{}Neut\_\cbb{}.\cbb{}lst/\cb{}spinor\_\cbb{}rela/\cb{}perm\_\cbb{}full} (\code{loop\_lst.00}, \code{01}, \code{10}, \code{11}) have 2079 or 2358 elements, against 8316 or 9432 in the generated files (script outside the repository: it read the hadron\_force files and the generated files in the format of \secref{7.3}{Section~7.3}{} and compared the elements). Every element of the hadron\_force files is an element of the generated file, and every coefficient is 4 times the generated coefficient (script outside the repository, same comparison). For this channel, \(\lvert G_{\rm Proton}\rvert\lvert G_{\rm Neutron}\rvert=4\) (\secref{4.1}{Section~4.1}{}). These files are in \code{perm\_full}, the same directory name as the full lists.
+
+The code has these parts that a compressed form can use:
+
+\begin{itemize}
+\tightlist
+\item
+  \code{build\_looplist} returns the full list as a \code{LoopList}, and \code{generate\_looplist} sorts it and passes it to \code{save\_hal}\srcgroup{\src[include/General/Generate.hxx:152]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:152\hfhyph{}156}};
+\item
+  \code{Hadron::G()} returns the elements of \(G_H\), not only their number\srcgroup{\src[include/General/Hadron.hxx:53]{include/\cb{}General/\cb{}Hadron.\cbb{}hxx\cbc{}:53}};
+\item
+  \code{info.txt} has the key \code{list\_form}, whose only value is \code{full}\srcgroup{\src[include/General/Generate.hxx:164]{include/\cb{}General/\cb{}Generate.\cbb{}hxx\cbc{}:164}};
+\item
+  the tests check the full list returned by \code{build\_looplist} (\secref{8.3}{Section~8.3}{}).
+\end{itemize}
+
+Open items:
+
+\begin{itemize}
+\tightlist
+\item
+  the choice of \(\xi'^{\,\rm rep}\) in each set;
+\item
+  a check, before compression, that \(\mathcal C_{\lambda'}(\xi'_{g(1)},\dots,\xi'_{g(n_q)})={\rm sgn}(g)\,\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})\) holds for every element and every \(g\);
+\item
+  whether the hadron\_force blocks change sign in the same way under \(g\), which cannot be checked in this repository;
+\item
+  the command-line option that selects the form, and the value of \code{list\_form};
+\item
+  reference data for tests. The \code{Prot\_\_\cbb{}Neut\_\_\cbb{}Prot\_\_\cbb{}Neut\_} files above exist. The hadron\_force directory also has 12 files of \code{loop.\cbb{}ProtJpsi\_\cbb{}ProtJpsi.\cbb{}lst} with 252 elements each (script outside the repository). The channel table has no row for Proton Jpsi, so these files were not compared.
+\end{itemize}

@@ -1,0 +1,312 @@
+% hfmanual.sty -- style of the TeX version of the manual of the general loop-list generator. All of the look is decided here.
+%   (copy of hadron_force_manual_tex/hfmanual.sty; comments translated, no code changed)
+%   \usepackage{hfmanual}          variant A: provenance set small in the running text
+%   \usepackage[margin]{hfmanual}  variant B: parenthesized provenance in the margin
+%   \usepackage[footnote]{hfmanual} variant C: parenthesized provenance in footnotes
+%   \usepackage[footnote2]{hfmanual} variant C2: footnotes of variant C set in two columns
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{hfmanual}[2026/12/14 prototype]
+\newif\ifhfmargin \hfmarginfalse
+\DeclareOption{margin}{\hfmargintrue}
+\newif\ifhffoot \hffootfalse
+\DeclareOption{footnote}{\hffoottrue}
+\newif\ifhffoottwo \hffoottwofalse
+\DeclareOption{footnote2}{\hffoottrue\hffoottwotrue}
+\ProcessOptions\relax
+
+% ---- fonts ----
+\RequirePackage[haranoaji,deluxe,match,jfm_yoko=jlreq,jfm_tate=jlreqv]{luatexja-preset}
+% monospace: scaled so that one character is half a full-width Japanese character (0.5em). DejaVu Sans Mono is 0.602em wide.
+\setmonofont{DejaVu Sans Mono}[Scale=0.8305]
+% \mathtt in math uses the same monospace font (identifiers look like inline code in the text)
+\begingroup\edef\x{\endgroup\noexpand\DeclareMathAlphabet{\noexpand\mathtt}{TU}{\ttdefault}{m}{n}}\x
+% \_ in math: if the current math font (\fam) is the monospace font (\mathtt, {\tt ...}), use the monospace underscore
+% (\text adapts it to the script size). Otherwise keep LaTeX's definition (\nfss@text{\textunderscore}).
+% Do not wrap \mathtt: NFSS re-installs the definition of \mathtt, e.g. when entering math.
+% Monospace or not is decided by whether \textfont\fam is the same font as \ttfamily at \tf@size.
+\DeclareRobustCommand\_{\ifmmode\hf@mathunderscore\else\textunderscore\fi}
+\newcount\hf@ttfontid
+\def\hf@mathunderscore{%
+  \setbox\@tempboxa\hbox{\ttfamily\fontsize{\tf@size}{\z@}\selectfont\global\hf@ttfontid\fontid\font}%
+  \def\hf@us{\nfss@text{\textunderscore}}%
+  \ifnum\fam>\m@ne \ifnum\fontid\textfont\fam=\hf@ttfontid \def\hf@us{\text{\ttfamily\textunderscore}}\fi\fi
+  \hf@us}
+% Japanese inside code blocks: all full width, no squeezing and no extra space
+\newjfontfamily\hfcodejfamily{HaranoAjiGothic-Regular}[JFM=mono]
+% box-drawing characters (U+2500-U+257F) are treated as Latin and use the half-width glyphs of the monospace font
+\ltjdefcharrange{210}{"2500-"257F}
+\ltjsetparameter{jacharrange={-210}}
+
+% ---- packages ----
+\RequirePackage{xcolor,graphicx,amsmath,amssymb}
+\RequirePackage{longtable,booktabs,array,colortbl}
+\RequirePackage{fancyvrb}
+\RequirePackage[skins,breakable]{tcolorbox}
+\ifhfmargin
+  \RequirePackage{marginfix}\extrafloats{200}
+  % marginfix sets margin notes about 5.9pt lower than standard LaTeX (measured in the model's sample). Undo that
+  \setlength\marginposadjustment{-5.9pt}
+\fi
+\RequirePackage[unicode,hidelinks,bookmarksnumbered=true,bookmarksopen=true]{hyperref}
+
+% \tightlist emitted by pandoc for lists
+\providecommand\tightlist{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+% old-style font commands used in the md's math ({\rm pid}, {\tt it}). jlreq does not define them
+\DeclareOldFontCommand{\rm}{\normalfont\rmfamily}{\mathrm}
+\DeclareOldFontCommand{\tt}{\normalfont\ttfamily}{\mathtt}
+
+\definecolor{hfaccent}{HTML}{1F4E79}
+\definecolor{hfsrc}{HTML}{7A7A7A}
+\definecolor{hfsrcfoot}{HTML}{555555}
+\definecolor{hftag}{HTML}{9C5700}
+\definecolor{hfcodebg}{HTML}{F4F5F7}
+\definecolor{hfrule}{HTML}{C9CDD2}
+
+% ---- location of the sources (link target of provenance references) ----
+\providecommand\hfroot{}   % absolute path of the repo root, from hfroot.tex (non-empty only with HF_VSCODE_LINKS=1). Empty: no links
+
+\makeatletter
+% ---- inline code ----
+% break points. Prefer after "/"; avoid the middle of names ("_" "." etc.)
+\newcommand\cb{\penalty\z@}
+\newcommand\cbb{\penalty200 }
+\newcommand\cbc{\penalty100 }
+\newcommand\hfhyph{\mbox{-}}
+\NewDocumentCommand\code{m}{\texttt{#1}}
+\pdfstringdefDisableCommands{\def\code#1{#1}\def\cb{}\def\cbb{}\def\cbc{}\def\hfhyph{-}}
+
+% ---- provenance references ----
+\newcommand\hfsrcfont{\ttfamily\fontsize{0.82\dimexpr\f@size pt\relax}{\f@baselineskip}\selectfont\color{hfsrc}}
+\NewDocumentCommand\src{o m}{%
+  \leavevmode\begingroup\hfsrcfont
+  \IfValueTF{#1}%
+    {\expandafter\ifx\expandafter\relax\detokenize\expandafter{\hfroot}\relax
+       #2\else\href{vscode://file\hfroot/\detokenize{#1}}{#2}\fi}%
+    {#2}%
+  \endgroup}
+% provenance without backquotes in the md (":N" inside parentheses). Typeset like \src
+\NewCommandCopy\srcnb\src
+\newcommand\srcsep{{\hfsrcfont,\ }}   % provenance items separated by "," in the md
+\newcommand\srcsepj{{\hfsrcfont 、}}  % provenance items separated by U+3001 in the md
+\NewDocumentCommand\srcgroupinline{m}{\leavevmode{\hfsrcfont(}#1{\hfsrcfont)}}
+\ifhfmargin
+  \newcounter{hfsrc}[section]
+  \newcommand\hfmarginfont{\fontsize{7}{9.4}\selectfont}
+  \NewDocumentCommand\srcgroup{m}{%
+    \stepcounter{hfsrc}%
+    \ifhmode\unskip\nobreak\fi
+    \textsuperscript{\sffamily\color{hfaccent}\thehfsrc}%
+    \begingroup
+      \def\srcsep{\par}\def\srcsepj{\par}%
+      \marginpar{\hfmarginfont\raggedright
+        \makebox[1.5em][l]{\sffamily\color{hfaccent}\thehfsrc}%
+        \parbox[t]{\dimexpr\marginparwidth-1.5em\relax}{\raggedright\hfmarginfont\leavevmode #1}}%
+    \endgroup}
+\else\ifhffoot
+  % inside footnotes, provenance is set in monospace at the footnote size
+  \newcommand\hffootsrcfont{\ttfamily\color{hfsrcfoot}}
+  \NewDocumentCommand\srcgroup{m}{%
+    \footnote{\let\hfsrcfont\hffootsrcfont #1}}
+\else
+  \NewDocumentCommand\srcgroup{m}{\srcgroupinline{#1}}
+\fi\fi
+
+% ---- height of the footnote rule ----
+% jlreq's \footnoterule has a height (rule thickness + space below). TeX's page builder subtracts
+% only \skip\footins and the height of \box\footins from the text, so as it is, pages with footnotes
+% stick out below the text block by the rule's height. Move the rule's height into \skip\footins and make
+% the net height of \footnoterule 0 (same form as LaTeX's standard \footnoterule). Rule and notes do not move.
+% This \AtBeginDocument must come before the \AtBeginDocument of the two-column footnotes below
+% (the two-column footnotes record \skip\footins after this correction).
+\newdimen\hf@fnruleht
+\AtBeginDocument{%
+  \setbox\z@\vbox{\footnoterule}\hf@fnruleht\dimexpr\ht\z@+\dp\z@\relax
+  \let\hf@class@footnoterule\footnoterule
+  \def\footnoterule{\kern-\hf@fnruleht\hf@class@footnoterule}%
+  \advance\skip\footins\hf@fnruleht
+  \advance\skip\@mpfootins\hf@fnruleht}
+
+% ---- two-column footnotes (footnote2) ----
+% Placement is left to TeX's inserts. Each note is set at column width, and \count\footins=500 makes TeX count
+% half its height. Just before \@makecol, the page's \footins is split by \vsplit into left and right
+% columns and rebuilt as one box placed side by side. The content of \footins is used up on that page
+% (the only carry-over to the next page is TeX's own when it splits an insert).
+\ifhffoottwo
+  \newdimen\hf@fncolwidth   % column width = (\columnwidth - \columnsep)/2. Set in \AtBeginDocument
+  \newdimen\hf@fnreserve    % reserve added to \skip\footins = half the footnote \baselineskip
+  \newskip\hf@fnskip        % \skip\footins as set by the class
+  \newdimen\hf@fnexcess
+  \newdimen\hf@fntol \hf@fntol=.1pt
+  \newbox\hf@fnboxa \newbox\hf@fnboxb
+  % set the note text at column width. jlreq's \@makefntext derives the indent from \columnwidth,
+  % so change \columnwidth rather than \hsize. hyperref's \@footnotetext and \@xfootnotenext
+  % (used by jlreq's \footnote) both call \H@@footnotetext, so wrap that.
+  % the \vskip\z@ at the start of each note is a break point between notes inside \footins
+  % (without it, \vsplit cannot break between one-line notes).
+  % In the first paragraph of a list item \clubpenalty is 10000, and it is inherited inside footnotes.
+  % Then a two-line note cannot break between columns, and the two columns differ by a line or more.
+  % Inside footnotes, restore LaTeX's normal value \@clubpenalty.
+  \let\hf@saved@footnotetext\H@@footnotetext
+  \let\hf@saved@makefntext\@makefntext
+  \long\def\hf@makefntext#1{\vskip\z@\hf@saved@makefntext{#1}}
+  \long\def\H@@footnotetext#1{\begingroup
+    \columnwidth\hf@fncolwidth \let\@makefntext\hf@makefntext \clubpenalty\@clubpenalty
+    \interfootnotelinepenalty\@M
+    \hf@saved@footnotetext{#1}\endgroup}
+  % do not split one note over two pages (\interfootnotelinepenalty\@M above). If split, the lines
+  % continued from the previous page sit beside continuation lines of the next note, and one cannot tell which note continues.
+  % With line penalties left at 10000, a note cannot break between columns either, and the columns do not balance.
+  % Just before splitting into columns, lower penalties of 10000 or more inside \footins to 100.
+  \def\hf@fnunlock{\directlua{
+    local b = tex.box[\number\footins]
+    if b then
+      for n in node.traverse_id(node.id('penalty'), b.head) do
+        if n.penalty >= 10000 then n.penalty = 100 end
+      end
+    end}}
+  % split \footins into left and right columns. Cut at the first position where the left column's height (to the last
+  % baseline) is at least the right's. On material without stretch, \vsplit picks the last break at or below the target.
+  % Two columns with the same number of lines can differ by a few sp from glue rounding. To avoid adding a line
+  % to the left column for that, lower the cut only when the right column is taller by more than \hf@fntol.
+  \def\hf@fnbalance{%
+    \begingroup
+      \footnotesize
+      \@tempdimc\dimexpr\ht\footins+\dp\footins\relax  % H: TeX subtracted half of this from the page
+      \dimen@.5\@tempdimc
+      \vbadness\@M \vfuzz\maxdimen
+      \splittopskip\footnotesep \splitmaxdepth\dp\strutbox
+      % LuaTeX wraps the rest of \vsplit with \maxdepth. Inside the output routine \maxdepth may
+      % be 0pt, and then the depth of the right column's last line is added to its height.
+      \maxdepth\maxdimen
+      \hf@fnunlock
+      \loop
+        \setbox\hf@fnboxb\copy\footins
+        \setbox\hf@fnboxa\vsplit\hf@fnboxb to\dimen@
+        \setbox\hf@fnboxa\vbox{\unvbox\hf@fnboxa}%
+        \ifdim\dimexpr\ht\hf@fnboxb-\ht\hf@fnboxa\relax>\hf@fntol
+          \advance\dimen@\p@
+      \repeat
+      % footnote consumption seen from the text is ht(left column). As for one-column notes, the depth of the last line
+      % (\dp\strutbox) is taken to hang below the text block; return the difference from TeX's H/2.
+      \@tempdima\ht\hf@fnboxa
+      \ifdim\ht\hf@fnboxb>\@tempdima \@tempdima\ht\hf@fnboxb \fi
+      \@tempdimb\dp\hf@fnboxa
+      \global\hf@fnexcess\dimexpr\@tempdima+\dp\strutbox-.5\@tempdimc\relax
+      \global\setbox\footins\vbox{\hbox to\columnwidth{%
+        \hbox to\hf@fncolwidth{\lower\@tempdimb
+          \vbox to\dimexpr\@tempdima+\@tempdimb\relax{\unvbox\hf@fnboxa\vss}\hss}\hss
+        \hbox to\hf@fncolwidth{\lower\@tempdimb
+          \vbox to\dimexpr\@tempdima+\@tempdimb\relax{\unvbox\hf@fnboxb\vss}\hss}}}%
+    \endgroup
+    % widen the space above the rule by the unused part of the reserve. An excess beyond the reserve
+    % is not squeezed; an HFFN: line goes to the log (that page sticks out below the text block).
+    % the change to \skip\footins is local to the output routine's group.
+    \ifdim\hf@fnexcess>\dimexpr\hf@fnreserve+\hf@fntol\relax
+      \typeout{HFFN: page \thepage: footnote excess \the\hf@fnexcess\space
+        > reserve \the\hf@fnreserve}%
+    \fi
+    \ifdim\hf@fnexcess<\hf@fnreserve
+      \skip\footins\glueexpr\hf@fnskip+\hf@fnreserve-\hf@fnexcess\relax
+    \else
+      \skip\footins\hf@fnskip
+    \fi}
+  \AtBeginDocument{%
+    \hf@fncolwidth\dimexpr(\columnwidth-\columnsep)/2\relax
+    {\footnotesize\global\hf@fnreserve.5\baselineskip}%
+    \hf@fnskip\skip\footins
+    \skip\footins\glueexpr\hf@fnskip+\hf@fnreserve\relax
+    \count\footins=500
+    % \dimen\footins limits the real height of \box\footins (before splitting), so double it
+    % to keep the limit on the footnote height per page the same as for one column.
+    \dimen\footins=2\dimen\footins
+    \let\hf@latex@makecol\@makecol
+    \def\@makecol{\ifvoid\footins\else\hf@fnbalance\fi\hf@latex@makecol}}
+\fi
+
+% ---- kind-of-statement marks, section references ----
+\NewDocumentCommand\hftag{m}{\leavevmode{\sffamily\fontsize{0.86\dimexpr\f@size pt\relax}{\f@baselineskip}\selectfont\color{hftag}(#1)}}
+% marks whose parentheses continue with a sentence: the filter wraps the whole parenthesized text in {\hftagcolor ...}
+% (footnotes \srcgroup inside are moved outside the wrapper)
+\newcommand\hftagcolor{\color{hftag}}
+\NewDocumentCommand\secref{m m m}{\leavevmode
+  \ifcsname r@sec:#1\endcsname\hyperref[sec:#1]{\color{hfaccent}#2#3}\else{\color{hfaccent}#2#3}\fi}
+
+% ---- display math: shrink what exceeds the line width, and count it ----
+\newcount\hfwidemath
+\NewDocumentCommand\hfdisplay{m}{%
+  \setbox\z@\hbox{$\displaystyle #1$}%
+  \ifdim\wd\z@>\linewidth
+    \global\advance\hfwidemath\@ne
+    \typeout{HFWIDE: display math \the\wd\z@\space > linewidth \the\linewidth}%
+    \[\resizebox{\linewidth}{!}{$\displaystyle #1$}\]%
+  \else
+    \[#1\]%
+  \fi\ignorespaces}
+\AtEndDocument{\typeout{HFWIDE: total shrunk display math = \the\hfwidemath}}
+
+% ---- code block ----
+\newcommand\hfcodesetup{\hfcodejfamily\ltjsetparameter{kanjiskip=0pt,xkanjiskip=0pt}}
+\fvset{obeytabs=true,tabsize=8}   % keep tabs inside code blocks (Makefile rule lines)
+% provenance parentheses right after a code block: at the block's bottom right, in the same type as provenance in the text
+\NewDocumentCommand\hfcodesrc{m}{\par\nopagebreak\vspace{-6pt}%
+  {\noindent\raggedleft\srcgroupinline{#1}\par}\vspace{3pt}}
+\NewDocumentEnvironment{hfcode}{m m m}{%
+  \ifhfmargin\ifdim#3pt>\z@\blockmargin\fi\fi
+  \fvset{fontsize=\fontsize{#1}{#2}\selectfont,formatcom=\hfcodesetup}%
+  \begin{tcolorbox}[enhanced,breakable,colback=hfcodebg,colframe=hfcodebg,boxrule=0pt,frame hidden,
+    arc=1.5pt,boxsep=0pt,left=6pt,right=6pt,top=4pt,bottom=4pt,grow to right by=#3pt,
+    before skip=9pt,after skip=9pt]%
+}{%
+  \end{tcolorbox}%
+  \ifhfmargin\ifdim#3pt>\z@\unblockmargin\fi\fi}
+
+% ---- table ----
+\newcommand\hftablefont{\fontsize{9}{13.2}\selectfont}
+\newcommand\hfth[1]{{\sffamily\bfseries #1}}
+\newcommand\hfrowrule{\arrayrulecolor{hfrule}\specialrule{0.25pt}{1.5pt}{1.5pt}\arrayrulecolor{black}}
+\NewDocumentEnvironment{hftable}{m}{%
+  \ifhfmargin\ifdim#1pt>\z@\blockmargin\fi\fi
+  \begingroup\hftablefont
+  \setlength\tabcolsep{5pt}\setlength\LTleft{0pt}\setlength\LTright{-#1pt}%
+  \setlength\LTpre{8pt}\setlength\LTpost{8pt}%
+}{%
+  \endgroup
+  \ifhfmargin\ifdim#1pt>\z@\unblockmargin\fi\fi}
+
+\setlength\emergencystretch{3\zw}
+
+% ---- title page (the md's leading level-1 heading and bullet list) ----
+\NewDocumentEnvironment{hftitlepage}{m}{%
+  \begin{titlepage}\null\vspace*{0.22\textheight}%
+  {\centering\sffamily\bfseries\fontsize{22}{32}\selectfont #1\par}%
+  \vspace{3\baselineskip}%
+  \noindent\begin{minipage}{\linewidth}}{%
+  \end{minipage}\end{titlepage}}
+
+% ---- table of contents and bookmarks ----
+% TOC down to sections (N.M). Bookmarks down to subsections (N.M.K) and unnumbered headings.
+\setcounter{tocdepth}{1}
+\hypersetup{bookmarksdepth=2}
+% bookmark of an unnumbered heading: \hfbookmark{bookmark level}{string}. Level: chapter 0, section 1, subsection 2.
+% Placed at the start of the heading text. The anchor sits \HyperRaiseLinkDefault (\baselineskip) above the heading's baseline
+% (\Hy@raisedlink; a box without width and height, so the layout does not change). Anchor names are hfbm.<serial number>.
+% With classes that typeset the heading text twice, two bookmarks and two anchors are made.
+\newcounter{hfbm}
+\NewDocumentCommand\hfbookmark{m m}{\stepcounter{hfbm}%
+  \Hy@writebookmark{}{#2}{hfbm.\thehfbm}{#1}{toc}%
+  \Hy@raisedlink{\hyper@anchorstart{hfbm.\thehfbm}\hyper@anchorend}}
+
+% ---- landscape pages ----
+% wraps the ranges the filter chose for landscape. Inside, \linewidth is the portrait \textheight.
+% lscape: the paper stays portrait and only the content is rotated by 90 degrees. No rotation entry (/Rotate) on PDF pages.
+% To show these pages landscape in viewers with upright text, replace lscape by pdflscape in the line below.
+\RequirePackage{lscape}
+\RequirePackage{needspace}
+\NewDocumentEnvironment{hflandscape}{}{\begin{landscape}}{\end{landscape}}
+
+% ---- framed note of the sample ----
+\NewDocumentCommand\hfsamplenote{m}{%
+  \begin{tcolorbox}[enhanced,colback=white,colframe=hfaccent,boxrule=0.4pt,arc=1.5pt,
+    left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\small\sffamily]#1\end{tcolorbox}}
+\makeatother
+\endinput

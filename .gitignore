@@ -20,3 +20,15 @@ uca_lst.hal/*
 ./run_debug
 gen_lst_general
 test_general
+
+# Build intermediates of the manual (the products body.tex and the PDF are tracked)
+docs/general_looplist_manual/general_looplist_manual_tex/hfroot.tex
+docs/general_looplist_manual/general_looplist_manual_tex/*.aux
+docs/general_looplist_manual/general_looplist_manual_tex/*.log
+docs/general_looplist_manual/general_looplist_manual_tex/*.toc
+docs/general_looplist_manual/general_looplist_manual_tex/*.out
+docs/general_looplist_manual/general_looplist_manual_tex/*.fls
+docs/general_looplist_manual/general_looplist_manual_tex/*.fdb_latexmk
+docs/general_looplist_manual/general_looplist_manual_tex/build_*/
+docs/general_looplist_manual/general_looplist_manual_tex/sample/*
+!docs/general_looplist_manual/general_looplist_manual_tex/sample/sample.md
