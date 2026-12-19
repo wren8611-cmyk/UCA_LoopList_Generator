@@ -9,8 +9,10 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "Core/Permutation.hxx"
@@ -20,6 +22,7 @@
 #include "General/Channels.hxx"
 #include "General/Chi.hxx"
 #include "General/Flavor.hxx"
+#include "General/Generate.hxx"
 #include "General/HalFormat.hxx"
 #include "General/Ordering.hxx"
 #include "General/Perms.hxx"
@@ -500,6 +503,119 @@ static void test_hal_corrupted() {
     std::filesystem::remove_all(dir);
 }
 
+// Removes the directory when the test returns or throws.
+struct TempDirGuard {
+    std::filesystem::path dir;
+    ~TempDirGuard() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+static bool ends_with(const std::string& text, const std::string& tail) {
+    return text.size() >= tail.size() && text.compare(text.size() - tail.size(), tail.size(), tail) == 0;
+}
+static std::size_t n_files_under(const std::string& dir) {
+    if (!std::filesystem::exists(dir)) return 0;
+    std::size_t out = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(dir))
+        if (entry.is_regular_file()) ++out;
+    return out;
+}
+static bool has_line_starting(const std::string& text, const std::string& head) {
+    std::istringstream is(text);
+    std::string line;
+    while (std::getline(is, line))
+        if (line.compare(0, head.size(), head) == 0) return true;
+    return false;
+}
+
+static void test_spin_str_and_paths() {
+    using namespace General;
+    CHECK(spin_str(TwoHadronSource(Proton, DM), 2, 0) == "2");
+    CHECK(spin_str(TwoHadronSource(Proton, Neutron), 1, 3) == "13");
+    CHECK(spin_str(TwoHadronSource(rho, rho), 0, 2) == "02");
+    CHECK(spin_str(TwoHadronSource(Jpsi, pi), 1, 0) == "1");
+    CHECK(spin_str(TwoHadronSource(pi, pi), 0, 0) == "0");
+    CHECK(spin_str(TwoHadronSource(LambdaC, Dstarbar0), 3, 1) == "31");
+    CHECK(list_path("out", channels[0], 2, 0) == "out/loop.ProtDM____ProtDM.lst/spinor_rela/perm_full/loop_lst.2");
+}
+
+static void test_generate_channel() {
+    using namespace General;
+    const TempDirGuard guard{make_temp_dir()};
+    const std::string opath = guard.dir.string();
+    std::ostringstream log;
+
+    const ChannelReport report = generate_looplist(channels[3], opath, GenerateOptions{}, log);
+    CHECK(report.files.size() == 3);
+    if (report.files.size() == 3)
+        for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1) {
+            CHECK(ends_with(report.files[i_spin1].path, "loop_lst." + std::to_string(i_spin1)));
+            const LoopList back = load_hal(report.files[i_spin1].path);
+            CHECK(back.size() == 144);
+            CHECK(same_list(back, build_row(3, i_spin1, 0).list, 0.0));
+        }
+
+    const std::string path_info = channel_dir(opath, channels[3]) + "/info.txt";
+    CHECK(std::filesystem::exists(path_info));
+    const std::vector<unsigned char> info_bytes = read_file(path_info);
+    const std::string info(info_bytes.begin(), info_bytes.end());
+    CHECK(has_line_starting(info, "list_form = full"));
+    CHECK(has_line_starting(info, "uca_name = Jpsi__PiP___Jpsi__PiP__"));
+    CHECK(has_line_starting(info, "kappa = "));
+
+    generate_looplist(channels[4], opath, GenerateOptions{}, log);
+    CHECK(std::filesystem::file_size(list_path(opath, channels[4], 0, 0)) == 20);
+}
+
+static void test_generate_no_overwrite() {
+    using namespace General;
+    const TempDirGuard guard{make_temp_dir()};
+    const std::string opath = guard.dir.string();
+    std::ostringstream log;
+
+    generate_looplist(channels[3], opath, GenerateOptions{}, log);
+    const std::string path0 = list_path(opath, channels[3], 0, 0);
+    const std::vector<unsigned char> bytes0 = read_file(path0);
+    CHECK(throws<std::runtime_error>([&] { generate_looplist(channels[3], opath, GenerateOptions{}, log); }));
+    CHECK(read_file(path0) == bytes0);
+    GenerateOptions options_overwrite;
+    options_overwrite.overwrite = true;
+    CHECK(!throws<std::runtime_error>([&] { generate_looplist(channels[3], opath, options_overwrite, log); }));
+
+    const TempDirGuard guard_new{make_temp_dir()};
+    const std::string opath_new = guard_new.dir.string();
+    const std::string path_existing = list_path(opath_new, channels[3], 1, 0);
+    std::filesystem::create_directories(std::filesystem::path(path_existing).parent_path());
+    write_file(path_existing, {});
+    try {
+        generate_looplist(channels[3], opath_new, GenerateOptions{}, log);
+        CHECK(false);
+    } catch (const std::runtime_error& e) {
+        CHECK(std::string(e.what()).find(path_existing) != std::string::npos);
+    }
+    CHECK(!std::filesystem::exists(list_path(opath_new, channels[3], 0, 0)));
+    CHECK(!std::filesystem::exists(channel_dir(opath_new, channels[3]) + "/info.txt"));
+}
+
+static void test_generate_flavor_mismatch() {
+    using namespace General;
+    const TempDirGuard guard{make_temp_dir()};
+    const std::string opath = guard.dir.string();
+    std::ostringstream log;
+
+    const Channel mismatch({ Proton, DM }, { LambdaC, Dbar0 });
+    try {
+        generate_looplist(mismatch, opath, GenerateOptions{}, log);
+        CHECK(false);
+    } catch (const std::invalid_argument& e) {
+        const std::string text = e.what();
+        CHECK(text.find("(u, d, u, d, cbar)") != std::string::npos);
+        CHECK(text.find("(c, d, u, u, cbar)") != std::string::npos);
+    }
+    CHECK(n_files_under(channel_dir(opath, mismatch)) == 0);
+}
+
 // Writes small_list() as <dir>/small.bin (LoopList::save_binary) and <dir>/small.hal (save_hal).
 static void write_small_list(const std::string& dir) {
     small_list().save_binary(dir + "/small.bin");
@@ -535,6 +651,10 @@ int main(int argc, char** argv) {
     run("hal_bytes", test_hal_bytes);
     run("hal_roundtrip", test_hal_roundtrip);
     run("hal_corrupted", test_hal_corrupted);
+    run("spin_str_and_paths", test_spin_str_and_paths);
+    run("generate_channel", test_generate_channel);
+    run("generate_no_overwrite", test_generate_no_overwrite);
+    run("generate_flavor_mismatch", test_generate_flavor_mismatch);
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";
