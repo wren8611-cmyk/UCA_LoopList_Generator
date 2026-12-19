@@ -2,6 +2,7 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "Core/Permutation.hxx"
 #include "PermutationTables.hxx"
 
+#include "General/BuildLoopList.hxx"
 #include "General/Channels.hxx"
 #include "General/Chi.hxx"
 #include "General/Flavor.hxx"
@@ -270,6 +272,103 @@ static void test_perms_existing_tables() {
     }
 }
 
+static General::BuildResult build_row(std::size_t i_row, int i_spin1, int i_spin2) {
+    const General::Channel& ch = General::channels[i_row];
+    const std::vector<Permutation> perms = General::make_perms(General::make_W(ch.sink(), ch.source()), ch.sink());
+    return General::build_looplist(perms, ch.source(), i_spin1, i_spin2);
+}
+
+static void test_element_counts() {
+    for (std::size_t i_row = 0; i_row < 2; ++i_row)
+        for (int i_spin1 = 0; i_spin1 < 4; ++i_spin1) CHECK(build_row(i_row, i_spin1, 0).list.size() == 924);
+    for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1)
+        for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2) {
+            const bool off_01 = (i_spin1 == 0 && i_spin2 == 1) || (i_spin1 == 1 && i_spin2 == 0);
+            const std::size_t expected = i_spin1 == i_spin2 ? 264 : (off_01 ? 120 : 480);
+            CHECK(build_row(2, i_spin1, i_spin2).list.size() == expected);
+        }
+    for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1) CHECK(build_row(3, i_spin1, 0).list.size() == 144);
+    for (int i_spin1 = 0; i_spin1 < 4; ++i_spin1)
+        for (int i_spin2 = 0; i_spin2 < 4; ++i_spin2)
+            CHECK(build_row(4, i_spin1, i_spin2).list.size() == (i_spin1 == i_spin2 ? 0u : 11088u));
+    for (int i_spin1 = 0; i_spin1 < 4; ++i_spin1)
+        for (int i_spin2 = 0; i_spin2 < 4; ++i_spin2) {
+            const bool pair_9432 = (i_spin1 == 0 && i_spin2 == 1) || (i_spin1 == 1 && i_spin2 == 0) ||
+                                   (i_spin1 == 2 && i_spin2 == 3) || (i_spin1 == 3 && i_spin2 == 2);
+            CHECK(build_row(5, i_spin1, i_spin2).list.size() == (pair_9432 ? 9432u : 8316u));
+        }
+    const std::size_t expected_hc[5] = { 1056, 504, 1056, 504, 1260 };
+    for (std::size_t i_hc = 0; i_hc < 5; ++i_hc) {
+        CHECK(build_row(6 + i_hc, 0, 0).list.size() == expected_hc[i_hc]);
+        for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2) CHECK(build_row(11 + i_hc, 0, i_spin2).list.size() == expected_hc[i_hc]);
+    }
+}
+
+static void test_build_stats() {
+    const auto pd = build_row(0, 0, 0);
+    CHECK(pd.list.size() == 924 && pd.stats.n_dropped == 42);
+    CHECK(pd.stats.min_abs_kept.has_value() && *pd.stats.min_abs_kept == 1.0);
+    CHECK(pd.stats.max_abs_dropped.has_value() && *pd.stats.max_abs_dropped < General::eps_coef);
+    const auto pp = build_row(4, 0, 0);
+    CHECK(pp.list.size() == 0 && pp.stats.n_dropped == 7758);
+    CHECK(!pp.stats.min_abs_kept.has_value());
+    CHECK(pp.list.nq() == 6 && pp.list.nc() == 3 && pp.list.nd() == 4);
+    const auto jp = build_row(3, 0, 0);
+    CHECK(jp.list.size() == 144 && jp.stats.n_dropped == 0 && !jp.stats.max_abs_dropped.has_value());
+}
+
+// Number of index tuples xi (out of dim^nq) at which build_looplist and eval_dense disagree.
+static std::size_t n_mismatch_sparse_dense(std::size_t i_row, int i_spin1, int i_spin2) {
+    using namespace General;
+    const Channel& ch = channels[i_row];
+    const std::vector<Permutation> perms = make_perms(make_W(ch.sink(), ch.source()), ch.sink());
+    const int n_slot1 = static_cast<int>(ch.source().h1().slots().size());
+    const int n_slot2 = static_cast<int>(ch.source().h2().slots().size());
+    const int nq = n_slot1 + n_slot2;
+    const std::vector<dcomplex> chi1 = chi_dense(chi_nonzeros(ch.source().h1().chi(), i_spin1), n_slot1);
+    const std::vector<dcomplex> chi2 = chi_dense(chi_nonzeros(ch.source().h2().chi(), i_spin2), n_slot2);
+
+    std::size_t n_xi = 1;
+    for (int i_q = 0; i_q < nq; ++i_q) n_xi *= dim;
+    std::vector<dcomplex> sparse(n_xi, dcomplex(0.0, 0.0));
+    const LoopList list = build_looplist(perms, ch.source(), i_spin1, i_spin2).list;
+    for (std::size_t k_elem = 0; k_elem < list.size(); ++k_elem) {
+        std::size_t flat = 0, stride = 1;
+        for (int i_q = 0; i_q < nq; ++i_q, stride *= dim) flat += static_cast<std::size_t>(list.idx(k_elem)[i_q]) * stride;
+        sparse[flat] += list.value(k_elem);
+    }
+
+    std::size_t n_mismatch = 0;
+    std::vector<int> work_xi(nq, 0);
+    for (std::size_t flat = 0; flat < n_xi; ++flat) {
+        const dcomplex dense = eval_dense(perms, chi1, n_slot1, chi2, n_slot2, work_xi);
+        if (std::abs(dense) >= eps_coef) {
+            if (std::abs(dense - sparse[flat]) >= 1e-12) ++n_mismatch;
+        } else if (sparse[flat] != dcomplex(0.0, 0.0)) {
+            ++n_mismatch;
+        }
+        for (int i_q = 0; i_q < nq; ++i_q) {      // xi[0] runs fastest, matching flat
+            if (++work_xi[i_q] < dim) break;
+            work_xi[i_q] = 0;
+        }
+    }
+    return n_mismatch;
+}
+
+static void test_sparse_against_dense() {
+    for (std::size_t i_row = 0; i_row < General::channels.size(); ++i_row) {
+        if (i_row == 4 || i_row == 5) continue;
+        const General::TwoHadronSource& source = General::channels[i_row].source();
+        for (int i_spin1 = 0; i_spin1 < source.n_spin1(); ++i_spin1)
+            for (int i_spin2 = 0; i_spin2 < source.n_spin2(); ++i_spin2)
+                CHECK(n_mismatch_sparse_dense(i_row, i_spin1, i_spin2) == 0);
+    }
+    for (std::size_t i_row = 4; i_row <= 5; ++i_row) {
+        CHECK(n_mismatch_sparse_dense(i_row, 0, 0) == 0);
+        CHECK(n_mismatch_sparse_dense(i_row, 0, 1) == 0);
+    }
+}
+
 int main() {
     run("sign_of", test_sign_of);
     run("enumerate_G", test_enumerate_G);
@@ -284,6 +383,9 @@ int main() {
     run("W_rows", test_W_rows);
     run("perms_hidden_charm", test_perms_hidden_charm);
     run("perms_existing_tables", test_perms_existing_tables);
+    run("element_counts", test_element_counts);
+    run("build_stats", test_build_stats);
+    run("sparse_against_dense", test_sparse_against_dense);
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";
