@@ -350,6 +350,16 @@ static void test_build_stats() {
     CHECK(jp.list.size() == 144 && jp.stats.n_dropped == 0 && !jp.stats.max_abs_dropped.has_value());
 }
 
+// A baryon with two slots: its coefficient elements have three entries.
+static void test_build_cd_length() {
+    using namespace General;
+    const Hadron X = Hadron::baryon("X", "Xxxx_", {u, d}, 0.5, { { 1.0, {u, d} } });
+    const TwoHadronSource source(X, DM);
+    CHECK(throws<std::invalid_argument>([&] { build_looplist({}, source, 0, 0); }));
+    CHECK(throws<std::invalid_argument>([] { chi_dense(chi_nonzeros(ChiKind::baryon_Cg5, 0), 2); }));
+    CHECK(!throws<std::invalid_argument>([] { chi_dense(chi_nonzeros(ChiKind::baryon_Cg5, 0), 3); }));
+}
+
 // Number of index tuples xi (out of dim^nq) at which build_looplist and eval_dense disagree.
 static std::size_t n_mismatch_sparse_dense(const General::Channel& ch, int i_spin1, int i_spin2) {
     using namespace General;
@@ -559,6 +569,14 @@ static bool has_line_starting(const std::string& text, const std::string& head) 
     return false;
 }
 
+static void test_duplicate_paths() {
+    using namespace General;
+    CHECK(duplicate_paths({"a", "b", "a"}) == std::vector<std::string>({"a"}));
+    CHECK(duplicate_paths({"a", "b"}).empty());
+    CHECK(duplicate_paths({"a", "a", "a", "b", "b"}) == std::vector<std::string>({"a", "b"}));
+    CHECK(duplicate_paths({}).empty());
+}
+
 static void test_spin_str_and_paths() {
     using namespace General;
     CHECK(spin_str(TwoHadronSource(Proton, DM), 2, 0) == "2");
@@ -666,6 +684,19 @@ static void test_generate_flavor_mismatch() {
         CHECK(text.find("(c, d, u, u, cbar)") != std::string::npos);
     }
     CHECK(n_files_under(channel_dir(opath, mismatch)) == 0);
+}
+
+// The second operator term of X is not a rearrangement of its slots; the first is.
+static void test_generate_invalid_hadron() {
+    using namespace General;
+    const TempDirGuard guard{make_temp_dir()};
+    const std::string opath = guard.dir.string();
+    std::ostringstream log;
+
+    const Hadron X = Hadron::baryon("X", "Xxxx_", {u, d, u}, 0.5, { { 1.0, {u, d, u} }, { 1.0, {u, d, d} } });
+    const Channel ch({ X, DM }, { X, DM });
+    CHECK(throws<std::invalid_argument>([&] { generate_looplist(ch, opath, GenerateOptions{}, log); }));
+    CHECK(!std::filesystem::exists(channel_dir(opath, ch)));
 }
 
 // Writes small_list() as <dir>/small.bin (LoopList::save_binary) and <dir>/small.hal (save_hal).
@@ -788,16 +819,19 @@ int main(int argc, char** argv) {
     run("perms_existing_tables", test_perms_existing_tables);
     run("element_counts", test_element_counts);
     run("build_stats", test_build_stats);
+    run("build_cd_length", test_build_cd_length);
     run("sparse_against_dense", test_sparse_against_dense);
     run("crc1", test_crc1);
     run("hal_bytes", test_hal_bytes);
     run("hal_roundtrip", test_hal_roundtrip);
     run("hal_corrupted", test_hal_corrupted);
+    run("duplicate_paths", test_duplicate_paths);
     run("spin_str_and_paths", test_spin_str_and_paths);
     run("generate_channel", test_generate_channel);
     run("generate_no_overwrite", test_generate_no_overwrite);
     run("generate_overwrite_failure", test_generate_overwrite_failure);
     run("generate_flavor_mismatch", test_generate_flavor_mismatch);
+    run("generate_invalid_hadron", test_generate_invalid_hadron);
     run_or_skip("against_legacy_files", test_against_legacy_files, legacy_dir, "--legacy-dir");
     run_or_skip("against_hadron_force_files", test_against_hadron_force_files, hf_dir, "--hf-dir");
 

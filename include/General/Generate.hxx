@@ -9,6 +9,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <optional>
 #include <ostream>
 #include <sstream>
@@ -46,6 +47,16 @@ inline std::string list_path(const std::string& opath, const Channel& channel, i
     return channel_dir(opath, channel) + "/spinor_rela/perm_full/loop_lst." + spin_str(channel.source(), i_spin1, i_spin2);
 }
 
+// Each path that occurs more than once, once, in lexicographic order.
+inline std::vector<std::string> duplicate_paths(const std::vector<std::string>& paths) {
+    std::map<std::string, int> n_occurrences_by_path;
+    for (const std::string& path : paths) ++n_occurrences_by_path[path];
+    std::vector<std::string> out;
+    for (const auto& path_count : n_occurrences_by_path)
+        if (path_count.second > 1) out.push_back(path_count.first);
+    return out;
+}
+
 struct GenerateOptions { bool overwrite = false; std::string revision = "unknown"; };
 struct SpinFileRecord  { int i_spin1; int i_spin2; std::string path; std::size_t n_entries; BuildStats stats; HalCrc crc; };
 struct ChannelReport   { std::string uca_name; std::vector<SpinFileRecord> files; };
@@ -56,6 +67,8 @@ struct ChannelReport   { std::string uca_name; std::vector<SpinFileRecord> files
 // With options.overwrite, an existing info.txt is removed before the first list file is written.
 inline ChannelReport generate_looplist(const Channel& channel, const std::string& opath, const GenerateOptions& options,
                                        std::ostream& log) {
+    // make_W assumes every operator term is a rearrangement of the slots; a term that is not gives no row.
+    channel.validate();
     const auto fmt = [](double x) {
         char work_buf[32];
         std::snprintf(work_buf, sizeof(work_buf), "%.17g", x);
@@ -103,6 +116,20 @@ inline ChannelReport generate_looplist(const Channel& channel, const std::string
     for (int i_spin1 = 0; i_spin1 < source.n_spin1(); ++i_spin1)
         for (int i_spin2 = 0; i_spin2 < source.n_spin2(); ++i_spin2)
             paths_target.push_back(list_path(opath, channel, i_spin1, i_spin2));
+    const std::vector<std::string> paths_duplicate = duplicate_paths(paths_target);
+    if (!paths_duplicate.empty()) {
+        std::string text = "generate_looplist: " + name + ": several source spin pairs map to one list file:";
+        for (const std::string& path_duplicate : paths_duplicate) {
+            text += " " + path_duplicate + " <-";
+            for (int i_spin1 = 0; i_spin1 < source.n_spin1(); ++i_spin1)
+                for (int i_spin2 = 0; i_spin2 < source.n_spin2(); ++i_spin2)
+                    if (list_path(opath, channel, i_spin1, i_spin2) == path_duplicate)
+                        text += " (" + chi_spin_text(source.h1().chi(), i_spin1) + ", " +
+                                chi_spin_text(source.h2().chi(), i_spin2) + ")";
+            text += ";";
+        }
+        throw std::invalid_argument(text);
+    }
     paths_target.push_back(path_info);
     if (!options.overwrite) {
         std::string existing;

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "Core/LoopList.hxx"
@@ -41,6 +42,18 @@ inline BuildResult build_looplist(const std::vector<Permutation>& perms, const T
     const std::vector<ChiElement> chi2 = chi_nonzeros(source.h2().chi(), i_spin2);
     const std::size_t n_slot1 = source.h1().slots().size();
     const std::size_t nq = n_slot1 + source.h2().slots().size();
+    // The copies into work_eta assume every element has as many entries as its hadron has slots.
+    const auto require_cd_length = [](const std::vector<ChiElement>& nonzeros, const Hadron& hadron, int i_spin) {
+        for (const ChiElement& elem : nonzeros)
+            if (elem.cd.size() != hadron.slots().size())
+                throw std::invalid_argument("build_looplist: hadron " + hadron.name() + " has " +
+                                            std::to_string(hadron.slots().size()) +
+                                            " slots, but an element of its coefficient for i_spin=" +
+                                            std::to_string(i_spin) + " has " + std::to_string(elem.cd.size()) +
+                                            " entries");
+    };
+    require_cd_length(chi1, source.h1(), i_spin1);
+    require_cd_length(chi2, source.h2(), i_spin2);
 
     std::map<std::vector<int>, dcomplex> work_sum;
     std::vector<int> work_eta(nq);
@@ -73,12 +86,15 @@ inline BuildResult build_looplist(const std::vector<Permutation>& perms, const T
 }
 
 // Dense table of the coefficients of one hadron: size dim^n_slot, index = sum_i cd[i] * dim^i.
-// Every element of nonzeros must have n_slot entries in 0..dim-1; this is not checked.
+// Every element of nonzeros must have n_slot entries; the entries must be in 0..dim-1, which is not checked.
 inline std::vector<dcomplex> chi_dense(const std::vector<ChiElement>& nonzeros, int n_slot) {
     std::size_t n_entry = 1;
     for (int i_slot = 0; i_slot < n_slot; ++i_slot) n_entry *= dim;
     std::vector<dcomplex> out(n_entry, dcomplex(0.0, 0.0));
     for (const ChiElement& elem : nonzeros) {
+        if (elem.cd.size() != static_cast<std::size_t>(n_slot))
+            throw std::invalid_argument("chi_dense: n_slot=" + std::to_string(n_slot) + ", but an element has " +
+                                        std::to_string(elem.cd.size()) + " entries");
         std::size_t flat = 0, stride = 1;
         for (int i_slot = 0; i_slot < n_slot; ++i_slot, stride *= dim)
             flat += static_cast<std::size_t>(elem.cd[i_slot]) * stride;
