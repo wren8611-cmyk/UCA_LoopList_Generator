@@ -622,14 +622,101 @@ static void write_small_list(const std::string& dir) {
     General::save_hal(small_list(), dir + "/small.hal");
 }
 
+// Directories given on the command line; tests that need an absent one are skipped.
+static std::optional<std::string> legacy_dir;
+static std::optional<std::string> hf_dir;
+
+static void run_or_skip(const char* name, void (*fn)(), const std::optional<std::string>& dir, const char* option) {
+    if (!dir) {
+        ++n_test_skip;
+        std::cout << "SKIP " << name << " (no " << option << ")\n";
+        return;
+    }
+    run(name, fn);
+}
+
+// Digit of one hadron in the file names written by the legacy gen_lst.
+static int legacy_digit(General::ChiKind kind, int i_spin) {
+    switch (kind) {
+    case General::ChiKind::baryon_Cg5: return i_spin;
+    case General::ChiKind::meson_gk:   return i_spin + 1;
+    case General::ChiKind::meson_g5:   return 5;
+    }
+    throw std::invalid_argument("legacy_digit: unknown ChiKind " + std::to_string(static_cast<int>(kind)));
+}
+
+// Compares a reference list read from path with build_row(i_row, i_spin1, i_spin2); prints path on mismatch.
+static void check_against_reference(const std::string& path, const LoopList& reference, std::size_t i_row, int i_spin1, int i_spin2) {
+    const LoopList built = build_row(i_row, i_spin1, i_spin2).list;
+    const bool same = same_list(reference, built, 1e-12);
+    CHECK(same);
+    if (!same)
+        std::cout << "  mismatch: " << path << " (" << reference.size() << " entries) vs build_row(" << i_row << ", "
+                  << i_spin1 << ", " << i_spin2 << ") (" << built.size() << " entries)\n";
+}
+
+static void test_against_legacy_files() {
+    using namespace General;
+    const char* stems[6] = {
+        "lst_ProtonDM_ProtonDM", "lst_NeutronDbar0_ProtonDM", "lst_rhorho_rhorho",
+        "lst_Jpsipi_Jpsipi", "lst_ProtonProton__ProtonProton_", "lst_ProtonNeutron_ProtonNeutron" };
+    std::size_t n_compared = 0;
+    for (std::size_t i_row = 0; i_row < 6; ++i_row) {
+        const TwoHadronSource& source = channels[i_row].source();
+        for (int i_spin1 = 0; i_spin1 < source.n_spin1(); ++i_spin1)
+            for (int i_spin2 = 0; i_spin2 < source.n_spin2(); ++i_spin2) {
+                const std::string path = *legacy_dir + "/" + stems[i_row] + "." +
+                                         std::to_string(legacy_digit(source.h1().chi(), i_spin1)) +
+                                         std::to_string(legacy_digit(source.h2().chi(), i_spin2));
+                const bool exists = std::filesystem::exists(path);
+                CHECK(exists);
+                if (!exists) {
+                    std::cout << "  missing: " << path << "\n";
+                    continue;
+                }
+                check_against_reference(path, LoopList::load_binary(path), i_row, i_spin1, i_spin2);
+                ++n_compared;
+            }
+    }
+    CHECK(n_compared == 52);
+}
+
+static void test_against_hadron_force_files() {
+    const std::string dir_pd = *hf_dir + "/loop.ProtDM____ProtDM.lst/spinor_rela/perm_full";
+    const std::string dir_jj = *hf_dir + "/loop.JpsiJpsi_JpsiJpsi.lst/spinor_rela/perm_full";
+    const auto compare_hal = [](const std::string& path, std::size_t i_row, int i_spin1, int i_spin2) {
+        const bool exists = std::filesystem::exists(path);
+        CHECK(exists);
+        if (!exists) {
+            std::cout << "  missing: " << path << "\n";
+            return;
+        }
+        check_against_reference(path, General::load_hal(path), i_row, i_spin1, i_spin2);
+    };
+    for (int i_spin1 = 0; i_spin1 < 2; ++i_spin1)
+        compare_hal(dir_pd + "/loop_lst." + std::to_string(i_spin1), 0, i_spin1, 0);
+    for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1)
+        for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2)
+            compare_hal(dir_jj + "/loop_lst." + std::to_string(i_spin1) + std::to_string(i_spin2), 2, i_spin1, i_spin2);
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--write-small-list") {
         write_small_list(argv[2]);
         return 0;
     }
-    if (argc != 1) {
-        std::cerr << "usage: " << argv[0] << " [--write-small-list <dir>]\n";
-        return 2;
+    for (int i_arg = 1; i_arg < argc; i_arg += 2) {
+        const std::string option = argv[i_arg];
+        const bool has_value = i_arg + 1 < argc;
+        if (has_value && option == "--legacy-dir" && !legacy_dir) {
+            legacy_dir = argv[i_arg + 1];
+        } else if (has_value && option == "--hf-dir" && !hf_dir) {
+            hf_dir = argv[i_arg + 1];
+        } else {
+            std::cerr << "usage: " << argv[0] << " [--write-small-list <dir>]\n"
+                      << "       " << argv[0] << " [--legacy-dir <dir>] [--hf-dir <dir>]\n";
+            return 2;
+        }
     }
     run("sign_of", test_sign_of);
     run("enumerate_G", test_enumerate_G);
@@ -655,6 +742,8 @@ int main(int argc, char** argv) {
     run("generate_channel", test_generate_channel);
     run("generate_no_overwrite", test_generate_no_overwrite);
     run("generate_flavor_mismatch", test_generate_flavor_mismatch);
+    run_or_skip("against_legacy_files", test_against_legacy_files, legacy_dir, "--legacy-dir");
+    run_or_skip("against_hadron_force_files", test_against_hadron_force_files, hf_dir, "--hf-dir");
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";
