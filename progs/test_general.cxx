@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "General/Channels.hxx"
 #include "General/Chi.hxx"
 #include "General/Flavor.hxx"
 #include "General/Ordering.hxx"
@@ -140,6 +141,49 @@ static void test_chi_spin_labels() {
     CHECK(throws<std::out_of_range>([] { chi_spin_text(ChiKind::meson_gk, -1); }));
 }
 
+static void test_catalog() {
+    using namespace General;
+    CHECK(Proton.n() == 0.5 && Proton.size_G() == 2 && Proton.abbr() == "Prot_");
+    CHECK(Neutron.n() == -0.5 && Neutron.terms().size() == 1 && Neutron.terms()[0].coef_ == -1.0);
+    CHECK(Neutron.slots() == std::vector<Flavor>({d, u, d}));
+    CHECK(LambdaC.n() == 1.0 && LambdaC.size_G() == 1 && LambdaC.terms().size() == 3);
+    CHECK(SigmaCPP.n() == 0.5 && SigmaCPP.size_G() == 2);
+    CHECK(DM.chi() == ChiKind::meson_g5 && DstarM.chi() == ChiKind::meson_gk && DM.size_G() == 1);
+    CHECK(DM.terms().size() == 1 && DM.terms()[0].coef_ == 1.0 && DM.terms()[0].flavors_ == std::vector<Flavor>({d, cbar}));
+    for (const Channel& ch : channels) ch.validate();     // must not throw
+}
+static void test_kappa_and_slots() {
+    using namespace General;
+    const double expected_kappa[16] = { +1, -1, +1, +1, +1, -1, +1, +1, +1, +1, +1, +1, +1, +1, +1, +1 };
+    CHECK(channels.size() == 16);
+    for (std::size_t i_row = 0; i_row < channels.size(); ++i_row) CHECK(near(channels[i_row].sink().kappa(), expected_kappa[i_row], 1e-15));
+    CHECK(TwoHadronSink(LambdaC, Dbar0).slots() == std::vector<Flavor>({c, d, u, u, cbar}));
+    const auto terms = TwoHadronSource(LambdaC, Dbar0).terms();
+    CHECK(terms.size() == 3);
+    CHECK(near(terms[2].coef_, -2.0 / std::sqrt(6.0), 1e-15) && terms[2].flavors_ == std::vector<Flavor>({d, u, c, u, cbar}));
+    CHECK(TwoHadronSource(LambdaC, Dbar0).n_spin1() == 4 && TwoHadronSource(LambdaC, Dbar0).n_spin2() == 1);
+    CHECK(TwoHadronSource(Proton, DstarM).n_spin2() == 3);
+}
+static void test_uca_names() {
+    using namespace General;
+    const char* expected[16] = {
+        "ProtDM____ProtDM", "NeutDbarZ____ProtDM", "JpsiJpsi_JpsiJpsi", "Jpsi__PiP___Jpsi__PiP__",
+        "Prot__Prot__Prot__Prot_", "Prot__Neut__Prot__Neut_",
+        "LambC_DbarZ_LambC_DbarZ", "LambC_DbarZ_SgCPP_DM___", "SgCPP_DM____LambC_DbarZ", "SgCPP_DM____SgCPP_DM___", "SgCPP_DbarZ_SgCPP_DbarZ",
+        "LambC_DstbZ_LambC_DstbZ", "LambC_DstbZ_SgCPP_DstM_", "SgCPP_DstM__LambC_DstbZ", "SgCPP_DstM__SgCPP_DstM_", "SgCPP_DstbZ_SgCPP_DstbZ" };
+    for (std::size_t i_row = 0; i_row < 16; ++i_row) CHECK(channels[i_row].uca_name() == expected[i_row]);
+    CHECK(duplicate_uca_names(channels).empty());
+    const std::vector<Channel> twice = { { { Proton, DM }, { Proton, DM } }, { { Proton, DM }, { Proton, DM } } };
+    CHECK(duplicate_uca_names(twice) == std::vector<std::string>({ "Prot__DM____Prot__DM___" }));
+}
+static void test_hadron_validate() {
+    using namespace General;
+    CHECK(throws<std::invalid_argument>([] { Hadron::baryon("X", "Prot", {u, d, u}, 0.5, { { 1.0, {u, d, u} } }).validate(); }));   // 4-character abbreviation
+    CHECK(throws<std::invalid_argument>([] { Hadron::baryon("X", "Xxxx_", {u, d, u}, 0.5, { { 1.0, {u, d, d} } }).validate(); }));  // term is not a rearrangement of the slots
+    CHECK(throws<std::invalid_argument>([] { Hadron::meson_ps("X", "Xxxx_", {cbar, d}, 1.0).validate(); }));                        // antiquark in the first slot
+    CHECK(throws<std::invalid_argument>([] { Hadron::meson_ps("X", "Xxxx_", {d, cbar}, 0.0).validate(); }));                        // n = 0
+}
+
 int main() {
     run("sign_of", test_sign_of);
     run("enumerate_G", test_enumerate_G);
@@ -147,6 +191,10 @@ int main() {
     run("chi_counts", test_chi_counts);
     run("chi_elements", test_chi_elements);
     run("chi_spin_labels", test_chi_spin_labels);
+    run("catalog", test_catalog);
+    run("kappa_and_slots", test_kappa_and_slots);
+    run("uca_names", test_uca_names);
+    run("hadron_validate", test_hadron_validate);
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";
