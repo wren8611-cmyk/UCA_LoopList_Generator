@@ -49,9 +49,9 @@ public:
         std::vector<OperatorTerm> out;
         for (const OperatorTerm& term1 : h1_.terms())
             for (const OperatorTerm& term2 : h2_.terms()) {
-                OperatorTerm work_term{term1.coef_ * term2.coef_, term1.flavors_};
-                work_term.flavors_.insert(work_term.flavors_.end(), term2.flavors_.begin(), term2.flavors_.end());
-                out.push_back(std::move(work_term));
+                OperatorTerm term{term1.coef_ * term2.coef_, term1.flavors_};
+                term.flavors_.insert(term.flavors_.end(), term2.flavors_.begin(), term2.flavors_.end());
+                out.push_back(std::move(term));
             }
         return out;
     }

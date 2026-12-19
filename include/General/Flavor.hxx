@@ -18,6 +18,8 @@ inline bool is_antiquark(Flavor f) {
 inline std::string to_string(Flavor f) {
     // Entries must follow the declaration order of Flavor.
     static const char* const flavor_names[] = {"u", "d", "s", "c", "ubar", "dbar", "sbar", "cbar"};
+    static_assert(sizeof(flavor_names) / sizeof(flavor_names[0]) == static_cast<std::size_t>(Flavor::cbar) + 1,
+                  "flavor_names must have one entry per enumerator of Flavor");
     return flavor_names[static_cast<int>(f)];
 }
 

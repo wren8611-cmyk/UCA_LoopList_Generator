@@ -73,6 +73,9 @@ inline std::vector<ChiElement> chi_nonzeros(ChiKind kind, int i_spin) {
         break;
     case ChiKind::meson_gk:
         // Assumes gamma1, gamma2, gamma3 are consecutive in Invariants::Gamma.
+        static_assert(static_cast<std::size_t>(Invariants::Gamma::gamma2) == static_cast<std::size_t>(Invariants::Gamma::gamma1) + 1 &&
+                          static_cast<std::size_t>(Invariants::Gamma::gamma3) == static_cast<std::size_t>(Invariants::Gamma::gamma1) + 2,
+                      "gamma1, gamma2, gamma3 must be consecutive in Invariants::Gamma");
         g = static_cast<std::size_t>(Invariants::Gamma::gamma1) + static_cast<std::size_t>(i_spin);
         break;
     default:

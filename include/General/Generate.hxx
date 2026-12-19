@@ -53,6 +53,7 @@ struct ChannelReport   { std::string uca_name; std::vector<SpinFileRecord> files
 // Writes one loop list per (i_spin1, i_spin2) and then channel_dir + "/info.txt".
 // Unless options.overwrite, every target path is checked before anything is created,
 // so an existing target leaves the output directory unchanged.
+// With options.overwrite, an existing info.txt is removed before the first list file is written.
 inline ChannelReport generate_looplist(const Channel& channel, const std::string& opath, const GenerateOptions& options,
                                        std::ostream& log) {
     const auto fmt = [](double x) {
@@ -110,6 +111,11 @@ inline ChannelReport generate_looplist(const Channel& channel, const std::string
         if (!existing.empty())
             throw std::runtime_error("generate_looplist: " + name +
                                      ": output files exist and overwrite is not set: " + existing);
+    }
+    // An info.txt present in the directory must describe every list file beside it.
+    if (options.overwrite && std::filesystem::exists(path_info)) {
+        std::filesystem::remove(path_info);
+        log << prefix << "removed " << path_info << "\n";
     }
 
     std::filesystem::create_directories(dir + "/spinor_rela/perm_full");

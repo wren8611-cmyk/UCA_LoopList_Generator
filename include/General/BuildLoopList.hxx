@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <map>
 #include <optional>
