@@ -950,9 +950,20 @@ Task 1 から 8 が終わり、ユーザーが結果を確認した後に始め�
 - [ ] **Step 4: ユーザーが説明書を確認する**
 - [ ] **Step 5: commit message の案をユーザーに見せ、了承の後に commit する**
 
+### Task 9.5: ユーザーによる build と実行
+
+Task 9 の後、Task 10 の前に行う。ユーザーが自分の環境で `gen_lst_general` と `test_general` を build して実行する。その報告に従って修正する。ユーザーの報告が届くまで、Task 10 を始めない。
+
+- [ ] **Step 1: build と実行の手順をユーザーに渡す**。手順には、コマンド、期待する出力、報告してほしい項目を書く。コマンドと期待する出力は、説明書の Usage の章と Tests and reference data の章から取る。
+- [ ] **Step 2: ユーザーが build と実行を行う**。報告が届くまで待つ。
+- [ ] **Step 3: 報告に従って修正する**。報告に無い不具合を見つけた場合は、直さずに列挙して、ユーザーの判断を待つ。
+- [ ] **Step 4: `make check` と、`--legacy-dir`、`--hf-dir` を与えた `test_general` が通ることを確かめる**
+- [ ] **Step 5: commit message の案をユーザーに見せ、了承の後に commit する**
+- [ ] **Step 6: ユーザーが、修正後の build と実行を確かめる**。ユーザーが問題なしと報告するまで、Step 2 から繰り返す。
+
 ### Task 10: 完成時の削除
 
-Task 9 の後に始める。始める前に、消すファイルをユーザーに聞く(spec 11.1 節、14.1 節の 2)。
+Task 9.5 の後に始める。始める前に、消すファイルをユーザーに聞く(spec 11.1 節、14.1 節の 2)。
 
 - [ ] **Step 1: ユーザーに、消すファイルと、`include/PermutationTables.hxx` を読む検査の扱いを聞く**
 - [ ] **Step 2: `docs/dev/spec_general_listgen.md`、`docs/dev/plan_general_listgen.md`、`docs/dev/check_scripts/` を消す commit を作る**
