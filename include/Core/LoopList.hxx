@@ -78,17 +78,6 @@ public:
     }
 
     // ---- utility ----
-    void append(const LoopList& other) {
-        if (nq_ != other.nq_ || nc_ != other.nc_ || nd_ != other.nd_)   throw std::invalid_argument("LoopList::append: metadata mismatch");
-
-        cdidx_.reserve(cdidx_.size() + other.cdidx_.size());
-        values_.reserve(values_.size() + other.values_.size());
-
-        cdidx_.insert(cdidx_.end(), other.cdidx_.begin(), other.cdidx_.end());
-        values_.insert(values_.end(), other.values_.begin(), other.values_.end());
-        nentries_ = cdidx_.size();
-    }
-
     const std::vector<std::vector<int>>& idx_data() const noexcept { return cdidx_; }
     const std::vector<dcomplex>& values_data() const noexcept { return values_; }
 
@@ -123,71 +112,6 @@ public:
                 }
             }
         }
-    }
-
-    void print_info(std::ostream& os = std::cout, std::size_t max_print = 20) const {
-        if (!label_.empty()) os << "LoopList: " << label_ << "\n";
-        else os << "LoopList\n";
-
-        os << "  nq=" << nq_ << " nc=" << nc_ << " nd=" << nd_ << "\n";
-        os << "  entries=" << nentries_ << "\n";
-
-        if (nentries_ == 0) {
-            os << "  (empty)\n";
-            return;
-        }
-
-        std::size_t outmax = nentries_;
-        if (nentries_ >= max_print) outmax = max_print;
-
-        //if (nentries_ >= max_print) {
-        //    os << "  (entries >= " << max_print << ", not printing list)\n";
-        //    return;
-        //}
-
-
-        // Save formatting state
-        const auto old_flags = os.flags();
-        const auto old_prec  = os.precision();
-
-        // Column widths
-        const int kw   = 6;    // k column
-        const int cdw  = 3;    // each packed cd entry width (enough for nc*nd up to 999)
-        const int valw = 16;   // value columns
-
-        os << "  " << std::setw(kw) << "k" << "  "
-           << "cdidx";
-        // make header show positions
-        os << " [";
-        for (int q = 0; q < nq_; ++q) {
-            os << "q" << q;
-            if (q + 1 < nq_) os << ' ';
-        }
-        os << "]"
-           << std::setw(valw) << "Re"
-           << std::setw(valw) << "Im"
-           << "\n";
-
-        os << std::fixed << std::setprecision(8);
-
-        for (std::size_t k = 0; k < outmax; ++k) {
-            os << "  " << std::setw(kw) << k << "  ";
-
-            os << "[";
-            for (int q = 0; q < nq_; ++q) {
-                os << std::setw(cdw) << cdidx_[k][q];
-                if (q + 1 < nq_) os << ' ';
-            }
-            os << "]";
-
-            os << std::setw(valw) << values_[k].real()
-               << std::setw(valw) << values_[k].imag()
-               << "\n";
-        }
-
-        // Restore formatting state
-        os.flags(old_flags);
-        os.precision(old_prec);
     }
 
     // ---------------- Binary I/O (v2) ----------------
