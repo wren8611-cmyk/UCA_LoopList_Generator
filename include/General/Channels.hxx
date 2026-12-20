@@ -13,6 +13,12 @@ inline const std::vector<Channel> channels = {
     // sink                       source                      directory name read by hadron_force
     { { Proton,   DM        }, { Proton,   DM        }, "ProtDM____ProtDM"    },
     { { Neutron,  Dbar0     }, { Proton,   DM        }, "NeutDbarZ____ProtDM" },
+    { { Proton,   DstarM        }, { Proton,   DstarM        }},
+    { { Neutron,  Dstarbar0     }, { Proton,   DstarM        }},
+    { { Proton,   DM        }, { Proton,   DstarM        }},
+    { { Neutron,  Dbar0     }, { Proton,   DstarM        }},
+    { { Proton,   DstarM        }, { Proton,   DM        }},
+    { { Neutron,  Dstarbar0     }, { Proton,   DM        }},
     { { rho,      rho       }, { rho,      rho       }, "JpsiJpsi_JpsiJpsi"   },
     { { Jpsi,     pi        }, { Jpsi,     pi        } },
     { { Proton,   Proton    }, { Proton,   Proton    } },
