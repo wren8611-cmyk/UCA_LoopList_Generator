@@ -1,18 +1,8 @@
-CXX      = g++
-CXXFLAGS = -O3 -I ./include
+CXX = g++
 
-TARGETS = gen_lst loadlst
+all: general
 
-all: $(TARGETS)
-
-gen_lst: progs/gen_lst.cxx
-	$(CXX) $(CXXFLAGS) $< -o $@
-
-loadlst: progs/loadlst.cxx
-	$(CXX) $(CXXFLAGS) $< -o $@
-
-clean:
-	rm -f $(TARGETS)
+clean: clean_general
 
 .PHONY: all clean
 
@@ -26,7 +16,7 @@ general: gen_lst_general test_general
 gen_lst_general: progs/gen_lst_general.cxx $(GENERAL_HEADERS) FORCE
 	$(CXX) $(CXXFLAGS_GENERAL) -DGENERAL_GIT_REVISION='"$(GENERAL_REVISION)"' $< -o $@
 
-test_general: progs/test_general.cxx $(GENERAL_HEADERS) include/PermutationTables.hxx
+test_general: progs/test_general.cxx $(GENERAL_HEADERS)
 	$(CXX) $(CXXFLAGS_GENERAL) $< -o $@
 
 check: test_general

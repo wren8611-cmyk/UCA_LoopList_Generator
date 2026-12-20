@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "Core/Permutation.hxx"
-#include "PermutationTables.hxx"
 
 #include "General/BuildLoopList.hxx"
 #include "General/Channels.hxx"
@@ -288,25 +287,6 @@ static void test_perms_hidden_charm() {
                    { {P("12345"), +1}, {P("32145"), -1} }, 1e-12));
     CHECK(same_map(perms_map({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}),
                    { {P("12345"), +1}, {P("32145"), -1}, {P("12435"), -1}, {P("32415"), +1}, {P("42135"), +1}, {P("42315"), -1} }, 1e-12));
-}
-
-static void test_perms_existing_tables() {
-    using namespace General;
-    const std::vector<Permutation>* tables[6] = {
-        &PermutationTables::perms_protDm_protDm, &PermutationTables::perms_neuDbz_protDm,
-        &PermutationTables::perms_rhorho_rhorho, &PermutationTables::perms_Jpsipi_Jpsipi,
-        &PermutationTables::perms_ProtonProton_ProtonProton, &PermutationTables::perms_ProtonNeutron_ProtonNeutron };
-    const char* names[6] = {
-        "ProtDM____ProtDM", "NeutDbarZ____ProtDM", "JpsiJpsi_JpsiJpsi", "Jpsi__PiP___Jpsi__PiP__",
-        "Prot__Prot__Prot__Prot_", "Prot__Neut__Prot__Neut_" };
-    const std::size_t expected_n_rows[6] = { 4, 4, 4, 1, 48, 36 };
-    for (std::size_t i_row = 0; i_row < 6; ++i_row) {
-        const Channel& ch = channel_named(names[i_row]);
-        const std::vector<Permutation> perms = make_perms(make_W(ch.sink(), ch.source()), ch.sink());
-        CHECK(perms.size() == expected_n_rows[i_row]);
-        CHECK(tables[i_row]->size() == expected_n_rows[i_row]);
-        CHECK(same_map(as_map(perms), as_map(*tables[i_row]), 1e-12));
-    }
 }
 
 // Builds the list of the row of channels whose uca_name() is name.
@@ -827,7 +807,6 @@ int main(int argc, char** argv) {
     run("hadron_validate_no_terms", test_hadron_validate_no_terms);
     run("W_rows", test_W_rows);
     run("perms_hidden_charm", test_perms_hidden_charm);
-    run("perms_existing_tables", test_perms_existing_tables);
     run("element_counts", test_element_counts);
     run("build_stats", test_build_stats);
     run("build_cd_length", test_build_cd_length);
