@@ -37,9 +37,12 @@ inline std::string spin_str(const TwoHadronSource& source, int i_spin1, int i_sp
     return out.empty() ? "0" : out;
 }
 
-// opath + "/loop." + uca_name + ".lst"
+// Directory level between opath and loop.<uca_name>.lst. opath corresponds to the directory that hadron_force reads as ./loop.lst.
+inline const std::string two_hadron_dir_name = "loop.2b_______.lst";
+
+// opath + "/" + two_hadron_dir_name + "/loop." + uca_name + ".lst"
 inline std::string channel_dir(const std::string& opath, const Channel& channel) {
-    return opath + "/loop." + channel.uca_name() + ".lst";
+    return opath + "/" + two_hadron_dir_name + "/loop." + channel.uca_name() + ".lst";
 }
 
 // channel_dir + "/spinor_rela/perm_full/loop_lst." + spin_str

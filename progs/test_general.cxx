@@ -594,7 +594,7 @@ static void test_spin_str_and_paths() {
     CHECK(spin_str(TwoHadronSource(Jpsi, pi), 1, 0) == "1");
     CHECK(spin_str(TwoHadronSource(pi, pi), 0, 0) == "0");
     CHECK(spin_str(TwoHadronSource(LambdaC, Dstarbar0), 3, 1) == "31");
-    CHECK(list_path("out", channel_named("ProtDM____ProtDM"), 2, 0) =="out/loop.ProtDM____ProtDM.lst/spinor_rela/perm_full/loop_lst.2");
+    CHECK(list_path("out", channel_named("ProtDM____ProtDM"), 2, 0) =="out/loop.2b_______.lst/loop.ProtDM____ProtDM.lst/spinor_rela/perm_full/loop_lst.2");
 }
 
 static void test_generate_channel() {
@@ -776,10 +776,11 @@ static void test_against_legacy_files() {
     CHECK(n_compared == 52);
 }
 
+// hf_dir takes the place of opath in list_path. The test requires the shipped files to have the names that spin_str gives.
 static void test_against_hadron_force_files() {
-    const std::string dir_pd = *hf_dir + "/loop.ProtDM____ProtDM.lst/spinor_rela/perm_full";
-    const std::string dir_jj = *hf_dir + "/loop.JpsiJpsi_JpsiJpsi.lst/spinor_rela/perm_full";
-    const auto compare_hal = [](const std::string& path, const char* name, int i_spin1, int i_spin2) {
+    using namespace General;
+    const auto compare_hal = [](const char* name, int i_spin1, int i_spin2) {
+        const std::string path = list_path(*hf_dir, channel_named(name), i_spin1, i_spin2);
         const bool exists = std::filesystem::exists(path);
         CHECK(exists);
         if (!exists) {
@@ -789,10 +790,10 @@ static void test_against_hadron_force_files() {
         check_against_reference(path, General::load_hal(path), name, i_spin1, i_spin2);
     };
     for (int i_spin1 = 0; i_spin1 < 2; ++i_spin1)
-        compare_hal(dir_pd + "/loop_lst." + std::to_string(i_spin1), "ProtDM____ProtDM", i_spin1, 0);
+        compare_hal("ProtDM____ProtDM", i_spin1, 0);
     for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1)
         for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2)
-            compare_hal(dir_jj + "/loop_lst." + std::to_string(i_spin1) + std::to_string(i_spin2), "JpsiJpsi_JpsiJpsi", i_spin1, i_spin2);
+            compare_hal("JpsiJpsi_JpsiJpsi", i_spin1, i_spin2);
 }
 
 int main(int argc, char** argv) {
