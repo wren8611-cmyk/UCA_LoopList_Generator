@@ -19,7 +19,7 @@ clean:
 # ---- general loop-list generator (C++17, no boost, no OpenMP) ----
 CXXFLAGS_GENERAL = -std=c++17 -O2 -Wall -Wextra -I ./include
 GENERAL_HEADERS  = $(wildcard include/General/*.hxx) $(wildcard include/Core/*.hxx)
-GENERAL_REVISION = $(shell git rev-parse HEAD 2>/dev/null)$(shell git diff --quiet HEAD 2>/dev/null || echo -dirty)
+GENERAL_REVISION = $(if $(shell git rev-parse HEAD 2>/dev/null),$(shell git rev-parse HEAD)$(shell git diff --quiet HEAD 2>/dev/null || echo -dirty),unknown)
 
 general: gen_lst_general test_general
 

@@ -7,7 +7,8 @@
 # mkdir, rm, ls, cp, wc, tr, the C++ compiler, and the built legacy gen_lst.
 # Environment variables:
 #   CXX        C++ compiler with OpenMP support (default: g++)
-#   BOOST_INC  directory that contains boost/ (optional; passed as -I)
+#   BOOST_INC  directory that contains boost/ (passed as -I; needed when the compiler
+#              does not find the boost headers on its default include path)
 #
 # The legacy program runs inside a temporary detached worktree; the worktree and
 # its temporary directory are removed on exit, also when a step fails.

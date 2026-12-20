@@ -217,6 +217,15 @@ static void test_hadron_validate() {
     CHECK(throws<std::invalid_argument>([] { Hadron::meson_ps("X", "Xxxx_", {cbar, d}, 1.0).validate(); }));                        // antiquark in the first slot
     CHECK(throws<std::invalid_argument>([] { Hadron::meson_ps("X", "Xxxx_", {d, cbar}, 0.0).validate(); }));                        // n = 0
 }
+static void test_hadron_validate_no_terms() {
+    using namespace General;
+    try {
+        Hadron::baryon("NoTerms", "NoTrm", {u, d, u}, 0.5, {}).validate();
+        CHECK(false);
+    } catch (const std::invalid_argument& e) {
+        CHECK(std::string(e.what()).find("Hadron NoTerms: ") != std::string::npos);
+    }
+}
 
 // "31425" -> {2, 0, 3, 1, 4}
 static std::vector<int> P(const char* digits) {
@@ -814,6 +823,7 @@ int main(int argc, char** argv) {
     run("kappa_and_slots", test_kappa_and_slots);
     run("uca_names", test_uca_names);
     run("hadron_validate", test_hadron_validate);
+    run("hadron_validate_no_terms", test_hadron_validate_no_terms);
     run("W_rows", test_W_rows);
     run("perms_hidden_charm", test_perms_hidden_charm);
     run("perms_existing_tables", test_perms_existing_tables);

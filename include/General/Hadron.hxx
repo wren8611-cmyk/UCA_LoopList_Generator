@@ -60,6 +60,8 @@ public:
         if (!slots_match_kind())
             throw std::invalid_argument("Hadron " + name_ + ": slots " + to_string(slots_) +
                                         " do not match its kind (baryon: 3 quarks; meson: quark, antiquark)");
+        if (kind_ == HadronKind::baryon && terms_.empty())
+            throw std::invalid_argument("Hadron " + name_ + ": a baryon needs at least one operator term, found none");
         for (std::size_t i_term = 0; i_term < terms_.size(); ++i_term)
             if (matching_orderings(slots_, terms_[i_term].flavors_).empty())
                 throw std::invalid_argument("Hadron " + name_ + ": term " + std::to_string(i_term) +

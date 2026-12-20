@@ -120,8 +120,10 @@ inline HalCrc save_hal(const LoopList& list, const std::string& path) {
     return crc;
 }
 
-// Returns LoopList(nq, General::nc, General::nd). Throws std::runtime_error with the path and the expected
-// and found values if the file size or one of the two checksums disagrees with the header.
+// Returns LoopList(nq, General::nc, General::nd). Throws std::runtime_error with the path if the file cannot be
+// opened or read, is shorter than the 20-byte header, or its size or one of the two checksums disagrees with the
+// header (the message gives the expected and found values). LoopList::validate() throws std::invalid_argument if
+// the header nq, converted to int, is not positive, and std::out_of_range if a stored packed index is >= nc * nd.
 inline LoopList load_hal(const std::string& path) {
     std::ifstream is(path, std::ios::binary);
     if (!is) throw std::runtime_error("load_hal: cannot open " + path);

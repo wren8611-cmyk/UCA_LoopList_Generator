@@ -20,7 +20,9 @@ inline const Hadron LambdaC  = Hadron::baryon("LambdaC",  "LambC", {c, d, u}, +1
                                               { { +1.0/sqrt6, {c, d, u} }, { +1.0/sqrt6, {u, c, d} }, { -2.0/sqrt6, {d, u, c} } });
 inline const Hadron SigmaCPP = Hadron::baryon("SigmaCPP", "SgCPP", {u, c, u}, +0.5, { { +1.0, {u, c, u} } });
 
-// Each meson entry is (name, 5-character abbreviation, slot flavors (quark, antiquark), n).
+// Each meson entry is (name, 5-character abbreviation, slot flavors (f_1, f_2) = (quark, antiquark), n),
+// where f_2 is the antiquark of the quark flavor fhat_2. n is the prefactor of the sink block:
+//   Blk(x; xi'_1, xi'_2) = n * < H(x) fbar_1(xi'_1) fhat_2(xi'_2) >_F
 inline const Hadron DM        = Hadron::meson_ps ("DM",        "DM___", {d, cbar}, +1.0);
 inline const Hadron Dbar0     = Hadron::meson_ps ("Dbar0",     "DbarZ", {u, cbar}, +1.0);
 inline const Hadron DstarM    = Hadron::meson_vec("DstarM",    "DstM_", {d, cbar}, +1.0);
