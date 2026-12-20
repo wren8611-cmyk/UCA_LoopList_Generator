@@ -1,7 +1,7 @@
 # Manual of the general loop-list generator `gen_lst_general`
 
-- Code: commit `b4818df` of the branch `general-listgen` of this repository (2026-12-19)
-- Date of this document: 2026-12-19
+- Code: commit `2c3c7e7` of the branch `general-listgen` of this repository (2026-12-20)
+- Date of this document: 2026-12-20
 
 ## Contents
 
@@ -33,7 +33,7 @@ The reader is assumed to know the HAL QCD method, the Wick contraction of quark 
 
 ### 0.2 Code revision, paths and external material
 
-The described code is commit `b4818df` (full hash `b4818df829b3d13ad767b4870613b48886799118`) of the branch `general-listgen` (`git log --oneline -1`). Line numbers in citations are those of this commit. Paths are relative to the root of the repository.
+The described code is commit `2c3c7e7` (full hash `2c3c7e793dbf01eac2f071144f1a9b88ed8e4295`) of the branch `general-listgen` (`git log --oneline -1`). Line numbers in citations are those of this commit. Paths are relative to the root of the repository.
 
 The code consists of the following files:
 
@@ -54,7 +54,7 @@ The code consists of the following files:
 | `progs/gen_lst_general.cxx` | the program |
 | `progs/test_general.cxx` | the tests |
 | `progs/make_legacy_reference.sh` | rebuild of the reference files of the legacy program |
-| `Makefile` | the targets after the line that defines `CXXFLAGS_GENERAL` |
+| `Makefile` | the targets that build and test the program |
 
 The headers also use three files of `include/Core/`: `Invariants.hxx` (gamma matrices), `Permutation.hxx` and `LoopList.hxx`.
 
@@ -89,7 +89,7 @@ A paragraph without a mark defines notation or describes a procedure.
 
 ### 0.4 Runs quoted in this document
 
-All runs were made on 2026-12-19 at commit `b4818df`, on a machine where `g++` is GCC 16.2.0 (output of `g++ --version`). The executables were built with `make -B gen_lst_general test_general`. The working tree had no modified tracked file. Therefore the `revision` line of every `info.txt` has no `-dirty` suffix (Section 6.1).
+All runs were made on 2026-12-20 at commit `2c3c7e7`, on a machine where `g++` is GCC 16.2.0 (output of `g++ --version`). The executables were built with `make -B gen_lst_general test_general`. The working tree had no modified tracked file. Therefore the `revision` line of every `info.txt` has no `-dirty` suffix (Section 6.1).
 
 Commands that write loop lists were run in an empty working directory outside the repository, with the relative output path `out` (`out4` for the run with a name given twice). The paths in the quoted output therefore start with `out/`.
 
@@ -103,14 +103,17 @@ The runs are:
 | `make -B gen_lst_general test_general` | Section 6.1 |
 | `make -n -W include/General/HadronCatalog.hxx general` and the same with `check` | Section 4.6 |
 | `make -n -W include/General/Channels.hxx general` | Section 5.4 |
+| `make -n -B`, `make -n clean`, and `make -n gen_lst_general` in a copy of `Makefile`, `include/` and `progs/` outside any git checkout | Section 6.1 |
 | `make check` | Section 8.1 |
-| `./test_general --legacy-dir uca_lst --hf-dir <dir>` with the hadron_force directory of Section 8.5 | Section 8.1 |
+| `./test_general --legacy-dir uca_lst --hf-dir <dir>`, with `<dir>` the directory `loop.lst.BM` of hadron_force (Section 8.5) | Section 8.1 |
+| `./test_general --hf-dir` with the path of `loop.lst.BM/loop.2b_______.lst` of hadron_force, with which the test fails | Section 8.5 |
 | `./test_general --write-small-list <dir>` with a missing `<dir>` | Section 8.2 |
 | `./gen_lst_general`, `./gen_lst_general --list` and the error cases of Section 6.5 | Chapter 5, Chapter 6 |
 | `./gen_lst_general out4` with one name given twice | Section 6.2 |
 | `./gen_lst_general out` | Section 3.7, Chapter 7 |
 | `bash progs/make_legacy_reference.sh <outdir>`, and `diff -rq uca_lst <outdir>` | Section 8.4 |
 | `ls` of a directory of hadron_force | Section 8.5 |
+| `git show e698fc9:include/LoadCore.hxx` | Section 2.5 |
 | the command of Section 8.6, and `xxd` of the file `small.hal` | Section 8.6 |
 
 The directory `uca_lst/` in these runs is not tracked by git (`.gitignore:8`). It held the 52 files of the legacy program, the same files that the procedure of Section 8.4 rebuilds (output of `diff -rq uca_lst <outdir>`).
@@ -215,29 +218,29 @@ The function `chi_n_spin` returns the number of values of `i_spin` (`include/Gen
 
 ### 2.3 Hadrons and channels in the tables
 
-The catalog defines 4 baryons and 7 mesons (`include/General/HadronCatalog.hxx:17-30`). Chapter 4 lists them.
+The catalog defines 4 baryons and 7 mesons (`include/General/HadronCatalog.hxx:17-32`). Chapter 4 lists them.
 
 The channel table has 16 rows (`include/General/Channels.hxx:12-30`). Chapter 5 lists them. The rows are:
 
-- six channels that the legacy program `gen_lst` also writes: `Proton DM <- Proton DM`, `Neutron Dbar0 <- Proton DM`, `rho rho <- rho rho`, `Jpsi pi <- Jpsi pi`, `Proton Proton <- Proton Proton`, `Proton Neutron <- Proton Neutron` (sink on the left, source on the right);
+- six channels that the legacy program `gen_lst` also writes (Section 2.5): `Proton DM <- Proton DM`, `Neutron Dbar0 <- Proton DM`, `rho rho <- rho rho`, `Jpsi pi <- Jpsi pi`, `Proton Proton <- Proton Proton`, `Proton Neutron <- Proton Neutron` (sink on the left, source on the right);
 - ten hidden-charm channels with LambdaC or SigmaCPP and one of Dbar0, DM, Dstarbar0, DstarM.
 
 ### 2.4 What the code does not treat
 
 - Quark annihilation is not treated. Every contraction connects each sink slot with a source field of the same flavor (Section 3.5). The note makes this assumption for the hidden-charm channels (the note, Sec. 1, assumption 2). A source term whose flavors are not a rearrangement of the sink slot flavors gives no contribution (Section 3.4).
 - Spin-3/2 baryons are not included. `ChiKind` has no value for them (Section 2.2). Chapter 9 lists what an extension needs.
-- Only the full form of a list is produced: every non-zero element of $\mathcal C_{\lambda'}$ is written. The key `list_form` of `info.txt` has the value `full` (`include/General/Generate.hxx:164`). The compressed form of Section 9.3 is not produced.
-- The program writes only into the directory `spinor_rela` (`include/General/Generate.hxx:45-48`). hadron_force reads this directory for the relativistic source and `spinor_nonrela` for the non-relativistic source (the hadron_force manual, Sec. 7.7). The directory `spinor_nonrela` is not written.
+- Only the full form of a list is produced: every non-zero element of $\mathcal C_{\lambda'}$ is written. The key `list_form` of `info.txt` has the value `full` (`include/General/Generate.hxx:167`). The compressed form of Section 9.3 is not produced.
+- The program writes only into the directory `spinor_rela` (`include/General/Generate.hxx:48-51`). hadron_force reads this directory for the relativistic source and `spinor_nonrela` for the non-relativistic source (the hadron_force manual, Sec. 7.7). The directory `spinor_nonrela` is not written.
 
 ### 2.5 Relation to the legacy program `gen_lst`
 
-The repository also contains the legacy program `progs/gen_lst.cxx`. It writes its files into `uca_lst/` (`progs/gen_lst.cxx:21-24`). The test `against_legacy_files` reads 52 files of six channels from such a directory (`progs/test_general.cxx:743-748`, `:767`). Its files use the format of `LoopList::save_binary`: a header with the bytes `LOOPLST` and the version 2, then 32-bit indices and two doubles per element, in the byte order of the machine (`include/Core/LoopList.hxx:193-229`). The legacy code needs OpenMP and boost (`progs/gen_lst.cxx:1`, `include/LoadCore.hxx:8`).
+The legacy program `progs/gen_lst.cxx` is not in the repository at the described commit. It is in commit `e698fc9` of this repository. The command `git show e698fc9:progs/gen_lst.cxx` prints it. The script `progs/make_legacy_reference.sh` builds it in a temporary worktree of that commit, runs it, and copies the files that it writes into `uca_lst/` (`progs/make_legacy_reference.sh:39-49`). Section 8.4 describes the script. The test `against_legacy_files` reads 52 files of six channels from such a directory (`progs/test_general.cxx:732-737`, `:756`). Its files use the format of `LoopList::save_binary`: a header with the bytes `LOOPLST` and the version 2, then 32-bit indices and two doubles per element, in the byte order of the machine (`include/Core/LoopList.hxx:117-153`). The script compiles the legacy program with `-fopenmp` (`progs/make_legacy_reference.sh:43`). The file `include/LoadCore.hxx` of commit `e698fc9` includes `boost/format.hpp` (output of `git show e698fc9:include/LoadCore.hxx`).
 
 The general generator differs in four points:
 
 - it writes the format of hadron_force directly, with the directory layout of hadron_force (Chapter 7);
-- its channels are rows of a table, and its permutation tables are computed by a general rule (Chapter 3), whereas the legacy code takes them from `include/PermutationTables.hxx`;
-- it needs a C++17 compiler and no other library, and the flags in `CXXFLAGS_GENERAL` contain no OpenMP option (`Makefile:20`);
+- its channels are rows of a table, and its permutation tables are computed by a general rule (Chapter 3), whereas the legacy code takes them from the file `include/PermutationTables.hxx` of commit `e698fc9`;
+- it needs a C++17 compiler and no other library, and the flags in `CXXFLAGS_GENERAL` contain no OpenMP option (`Makefile:10`);
 - it writes `info.txt` with the inputs and the code revision.
 
 For the six common channels, the lists of the two programs agree within $10^{-12}$ in every coefficient (output of `./test_general --legacy-dir uca_lst --hf-dir <dir>`). Here `uca_lst/` is the untracked directory of Section 0.4. The test `against_legacy_files` makes this comparison (Section 8.4).
@@ -270,7 +273,7 @@ The baryon factor is the note's coefficient of the baryon (the note, Sec. 7). Th
 
 | Quantity | Code | Lines |
 |---|---|---|
-| $\epsilon_{a'_1a'_2a'_3}$ | `Invariants::eps(a1, a2, a3)` | `include/General/Chi.hxx:61`, `include/Core/Invariants.hxx:56-66` |
+| $\epsilon_{a'_1a'_2a'_3}$ | `Invariants::eps(a1, a2, a3)` | `include/General/Chi.hxx:61`, `include/Core/Invariants.hxx:47-57` |
 | $(C\gamma_5)_{\alpha'_1\alpha'_2}$ | `zgm[C_gamma5][alp1]` with `alp2 = igm[C_gamma5][alp1]` | `include/General/Chi.hxx:63-66` |
 | $\delta_{\alpha'_3\alpha'}$ | third packed index `a3 + nc * i_spin` | `include/General/Chi.hxx:65` |
 | $(\Gamma')_{\alpha'_1\alpha'_2}$ for a meson | `zgm[g][alp4]` with `alp3 = igm[g][alp4]`; the element is `{a + nc*alp4, a + nc*alp3}` | `include/General/Chi.hxx:84-88` |
@@ -278,11 +281,11 @@ The baryon factor is the note's coefficient of the baryon (the note, Sec. 7). Th
 
 Each gamma matrix is stored as one non-zero column per row: $\Gamma_{\alpha,\beta}$ is `zgm[g][alpha]` for $\beta=$ `igm[g][alpha]` and zero otherwise (`include/Core/Invariants.hxx:25-45`). The entries of the tables for $\gamma_1,\dots,\gamma_5$ and $C\gamma_5$ agree with the Dirac representation and with $C\gamma_5$ of the note, Sec. 2 (comparison by reading). A `static_assert` requires `gamma1`, `gamma2`, `gamma3` to be consecutive in `Invariants::Gamma` (`include/General/Chi.hxx:76-78`).
 
-The number of non-zero elements is 24 for `baryon_Cg5` (6 color orders times 4 values of $\alpha'_1$) and 12 for each meson kind (3 colors times 4 values of $\alpha'_1$) (test `chi_counts`, `progs/test_general.cxx:124-130`).
+The number of non-zero elements is 24 for `baryon_Cg5` (6 color orders times 4 values of $\alpha'_1$) and 12 for each meson kind (3 colors times 4 values of $\alpha'_1$) (test `chi_counts`, `progs/test_general.cxx:123-129`).
 
 ### 3.3 Slots and the prefactor $n_H$
 
-The prefactor $n_H$ of hadron $H$ is defined by its sink block (code comment: `include/General/HadronCatalog.hxx:13-14`). For a baryon with slot flavors $(f_1,f_2,f_3)$, the relation is
+The prefactor $n_H$ of hadron $H$ is defined by its sink block, for a baryon and for a meson (code comment: `include/General/HadronCatalog.hxx:13-14`, `:23-25`). For a baryon with slot flavors $(f_1,f_2,f_3)$, the relation is
 
 $$\mathcal B^{H}(x;\xi'_1,\xi'_2,\xi'_3)=n_H\,\bigl\langle H(x)\,\bar f_3(\xi'_3)\,\bar f_2(\xi'_2)\,\bar f_1(\xi'_1)\bigr\rangle_F$$
 
@@ -297,7 +300,7 @@ The symbols in the two relations are:
 - For a quark flavor $r$, $r(\xi')$ is the quark field of flavor $r$ at the source, and $\bar r(\xi')$ is its conjugate field, both with the color-spin index $\xi'$ (the note, Sec. 2). $\bar f_i(\xi')$ is $\bar r(\xi')$ with $r=f_i$, and $\hat f_2(\xi')$ is $r(\xi')$ with $r=\hat f_2$.
 - $\langle\cdots\rangle_F$ is the Wick contraction on one gauge configuration (the note, Sec. 2).
 
-The note fixes the meson relation only for a meson whose quark slot is `u` or `d` and whose antiquark slot is `cbar`. It defines the blocks of $\bar D$ and $\bar D^{*}$ by this relation with $f_1$ = `u` or `d`, $\hat f_2$ = `c` and the prefactor 1 (the note, Sec. 6). Its meson operators are $\bar D^{0}$, $D^{-}$, $\bar D^{*0}$ and $D^{*-}$, with these slots (the note, Sec. 3). In the relation for two hadrons it uses a meson factor of the same form for these mesons (the note, App. A, step 1). In the catalog they are `Dbar0`, `DM`, `Dstarbar0` and `DstarM` (`include/General/HadronCatalog.hxx:24-27`). For the other mesons of the catalog, `pi` and `rho` with the antiquark slot `dbar` and `Jpsi` with the quark slot `c` (`include/General/HadronCatalog.hxx:28-30`), the meson relation is the same form (guess: neither the note nor the hadron_force manual writes the relation for these mesons).
+The note fixes the meson relation only for a meson whose quark slot is `u` or `d` and whose antiquark slot is `cbar`. It defines the blocks of $\bar D$ and $\bar D^{*}$ by this relation with $f_1$ = `u` or `d`, $\hat f_2$ = `c` and the prefactor 1 (the note, Sec. 6). Its meson operators are $\bar D^{0}$, $D^{-}$, $\bar D^{*0}$ and $D^{*-}$, with these slots (the note, Sec. 3). In the relation for two hadrons it uses a meson factor of the same form for these mesons (the note, App. A, step 1). In the catalog they are `Dbar0`, `DM`, `Dstarbar0` and `DstarM` (`include/General/HadronCatalog.hxx:26-29`). For the other mesons of the catalog, `pi` and `rho` with the antiquark slot `dbar` and `Jpsi` with the quark slot `c` (`include/General/HadronCatalog.hxx:30-32`), the meson relation is the same form (guess: neither the note nor the hadron_force manual writes the relation for these mesons).
 
 The hadron_force manual writes the blocks made by `PlusEq_Mqbarq_snk` and `PlusEq_MqbarGmuMq_snk` with two propagators $S_1$ and $S_2$, the arguments `SuX` and `SdX` of these functions. In both formulas the source indices are $\xi'_i=(c'_i,\alpha'_i)$, a color and a spin. The first source index $\xi'_1$ is the source index of $S_1$. The color $c'_2$ of the second source index is the source color of the complex-conjugated $S_2$. The spin $\alpha'_2$ is the first index of a matrix that the hadron_force manual writes $G^{(5)}$, and the second index of this matrix is the source spin of the complex-conjugated $S_2$ (the hadron_force manual, Sec. 7.4). Its table of the kinds of block gives the order of the propagator arguments for each PID, for example (u, c) for `PID_Dbar`, (u, d) for `PID_Pion` and (c, c) for `PID_Jpsi` (the hadron_force manual, Sec. 7.4). The flavor of $S_1$ is then the quark slot $f_1$ of this manual, and the flavor of $S_2$ is the quark flavor $\hat f_2$ (guess: the hadron_force manual does not name the slots). The hadron_force manual does not write these blocks in the form of the meson relation above.
 
@@ -327,7 +330,7 @@ $$\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\kappa\sum_{\pi\in G}{\rm sgn}(
 
 $G$ is `enumerate_G(sink.slots())`, which is `matching_orderings(slots, slots)` (`include/General/Ordering.hxx:42-44`). It contains every permutation of the $n_q$ slots that preserves the slot flavors, the antiquark slots included. $\lvert G_H\rvert$ is the size of the same group for the slots of $H$ alone (`include/General/Hadron.hxx:53-54`). $\kappa$ is computed by `TwoHadronSink::kappa()` (`include/General/TwoHadron.hxx:30-33`).
 
-The note states the rule with $\kappa=1/(n\,\lvert G_B\rvert)$, where $G_B$ is the group of the baryon slots and $G$ permutes the four quark slots (the note, App. A, step 3). For the five hidden-charm channels with a pseudoscalar meson, the note gives $\kappa=1$ (the note, Sec. 7.2). The test `kappa_and_slots` requires $\kappa=1$ for the same channels (`progs/test_general.cxx:182-199`). The test passes (output of `make check`).
+The note states the rule with $\kappa=1/(n\,\lvert G_B\rvert)$, where $G_B$ is the group of the baryon slots and $G$ permutes the four quark slots (the note, App. A, step 3). For the five hidden-charm channels with a pseudoscalar meson, the note gives $\kappa=1$ (the note, Sec. 7.2). The test `kappa_and_slots` requires $\kappa=1$ for the same channels (`progs/test_general.cxx:181-198`). The test passes (output of `make check`).
 
 Inserting $W_{\lambda'}$ gives one term per row of $W$ and per $\pi\in G$:
 
@@ -343,7 +346,7 @@ $$\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\sum_{\rm rows}\sum_{\pi\in G}v
 2. For each row of the permutation table, form the element $\xi'$ with $\xi'_{p_j}=\eta_j$, that is `work_xi[perm.idx[j]] = work_eta[j]` (`:67`).
 3. Add $v\cdot e_1.{\rm value}\cdot e_2.{\rm value}$ to the coefficient of $\xi'$ (`:68`).
 
-Contributions are summed per $\xi'$ in a `std::map` before any comparison (`:58`, `:68`). An element with $\lvert\mathcal C_{\lambda'}(\xi')\rvert<$ `eps_coef` is dropped (`:76`). The others are appended to the list (`:81`). The list has $n_q$, $n_c$, $n_d$ as metadata (`:73`). `build_looplist` does not sort the list. `generate_looplist` sorts it with `sort_by_idx_reverse_lex` before writing (`include/General/Generate.hxx:154`). That sort compares the last index first (`include/Core/LoopList.hxx:271-295`).
+Contributions are summed per $\xi'$ in a `std::map` before any comparison (`:58`, `:68`). An element with $\lvert\mathcal C_{\lambda'}(\xi')\rvert<$ `eps_coef` is dropped (`:76`). The others are appended to the list (`:81`). The list has $n_q$, $n_c$, $n_d$ as metadata (`:73`). `build_looplist` does not sort the list. `generate_looplist` sorts it with `sort_by_idx_reverse_lex` before writing (`include/General/Generate.hxx:157`). That sort compares the last index first (`include/Core/LoopList.hxx:195-219`).
 
 Before step 1, `build_looplist` checks that every element of each factor has as many packed indices as its hadron has slots (`include/General/BuildLoopList.hxx:45-56`). Section 6.5 gives the message.
 
@@ -357,7 +360,7 @@ The struct `BuildStats` records the dropped elements (`include/General/BuildLoop
 
 The three values appear in the log and in `info.txt` (Section 6.4, Section 7.4). In the run of all 16 channels, `max_abs_dropped` is `0` in every file with `n_dropped` greater than 0 (output of `./gen_lst_general out`).
 
-The functions `chi_dense` and `eval_dense` evaluate the same sum from dense tables of $\chi$ at a given $\xi'$ (`include/General/BuildLoopList.hxx:88-124`). `eval_dense` is used only by the test `sparse_against_dense` (`progs/test_general.cxx:386`). `chi_dense` is used by `sparse_against_dense` and by `build_cd_length` (`progs/test_general.cxx:359-360`, `:370-371`). Section 8.3 describes both tests.
+The functions `chi_dense` and `eval_dense` evaluate the same sum from dense tables of $\chi$ at a given $\xi'$ (`include/General/BuildLoopList.hxx:88-124`). `eval_dense` is used only by the test `sparse_against_dense` (`progs/test_general.cxx:375`). `chi_dense` is used by `sparse_against_dense` and by `build_cd_length` (`progs/test_general.cxx:348-349`, `:359-360`). Section 8.3 describes both tests.
 
 ### 3.7 Example: `LambC_DbarZ_LambC_DbarZ`
 
@@ -374,6 +377,18 @@ The channel LambdaC Dbar0 at the sink and at the source has the slot flavors (`c
     q = (d, u, c, u, cbar)
 [LambC_DbarZ_LambC_DbarZ] W = +0.4082*{12345} +0.4082*{31245} -0.8165*{23145}
 [LambC_DbarZ_LambC_DbarZ] perm rows per source term: 2 2 2 (total 6)
+[LambC_DbarZ_LambC_DbarZ] wrote
+    out/loop.2b_______.lst/loop.LambC_DbarZ_LambC_DbarZ.lst/spinor_rela/perm_full/loop_lst.0:
+    n_entries = 1056, n_dropped = 186, max_abs_dropped = 0, min_abs_kept = 0.40824829046386307
+[LambC_DbarZ_LambC_DbarZ] wrote
+    out/loop.2b_______.lst/loop.LambC_DbarZ_LambC_DbarZ.lst/spinor_rela/perm_full/loop_lst.1:
+    n_entries = 1056, n_dropped = 186, max_abs_dropped = 0, min_abs_kept = 0.40824829046386307
+[LambC_DbarZ_LambC_DbarZ] wrote
+    out/loop.2b_______.lst/loop.LambC_DbarZ_LambC_DbarZ.lst/spinor_rela/perm_full/loop_lst.2:
+    n_entries = 1056, n_dropped = 186, max_abs_dropped = 0, min_abs_kept = 0.40824829046386307
+[LambC_DbarZ_LambC_DbarZ] wrote
+    out/loop.2b_______.lst/loop.LambC_DbarZ_LambC_DbarZ.lst/spinor_rela/perm_full/loop_lst.3:
+    n_entries = 1056, n_dropped = 186, max_abs_dropped = 0, min_abs_kept = 0.40824829046386307
 ```
 
 $G$ has two elements: the identity and the exchange of the slots 3 and 4, which both hold `u`. The three rows of $W$ are $\frac{1}{\sqrt6}(\{12345\}+\{31245\}-2\{23145\})$, the $W$ of this channel in the note, Sec. 7.2. The six rows of the permutation table are listed in the `info.txt` of the channel (Section 7.4).
@@ -382,7 +397,7 @@ $G$ has two elements: the identity and the exchange of the slots 3 and 4, which 
 
 ### 4.1 The hadrons
 
-The catalog is `include/General/HadronCatalog.hxx`. Each hadron is a constant of type `const Hadron`, defined on one line, except `LambdaC` on two lines (`include/General/HadronCatalog.hxx:17-30`). The values of $\lvert G_H\rvert$ are those printed in the log (output of `./gen_lst_general out`).
+The catalog is `include/General/HadronCatalog.hxx`. Each hadron is a constant of type `const Hadron`, defined on one line, except `LambdaC` on two lines (`include/General/HadronCatalog.hxx:17-32`). The values of $\lvert G_H\rvert$ are those printed in the log (output of `./gen_lst_general out`).
 
 | Constant | `abbr` | `ChiKind` | Slots | $n_H$ | Operator terms | $\lvert G_H\rvert$ |
 |---|---|---|---|---|---|---|
@@ -402,7 +417,7 @@ The LambdaC terms are written with the constant `sqrt6` $=\sqrt6$ (`include/Gene
 
 ### 4.2 Fields of `Hadron`
 
-A `Hadron` is created only by one of three static functions (`include/General/Hadron.hxx:29-43`). The constructor is private (`:74-77`).
+A `Hadron` is created only by one of three static functions (`include/General/Hadron.hxx:29-43`). The constructor is private (`:76-79`).
 
 | Field | Accessor | Meaning |
 |---|---|---|
@@ -441,20 +456,21 @@ With $n_{\rm Neutron}=-1/2$, a sink with one neutron has $\kappa=-1$. The log sh
 
 ### 4.5 `Hadron::validate()`
 
-`validate()` checks four conditions in this order and throws `std::invalid_argument` at the first one that fails (`include/General/Hadron.hxx:56-71`):
+`validate()` checks five conditions in this order and throws `std::invalid_argument` at the first one that fails (`include/General/Hadron.hxx:56-73`):
 
 | Condition | Message (`<...>` is replaced by the values) | Line |
 |---|---|---|
 | `abbr` has exactly 5 characters | `Hadron <name>: abbreviation "<abbr>" has <k> characters, expected 5` | `include/General/Hadron.hxx:57-59` |
-| the slots match the kind: a baryon has 3 slots and no antiquark; a meson has 2 slots, a quark first and an antiquark second | `Hadron <name>: slots (<f>) do not match its kind (baryon: 3 quarks; meson: quark, antiquark)` | `include/General/Hadron.hxx:60-62`, `:79-83` |
-| every operator term has flavors that are a rearrangement of the slots | `Hadron <name>: term <i> has flavors (<q>), which are not a rearrangement of the slots (<f>)` | `include/General/Hadron.hxx:63-68` |
-| $n_H\ne0$ | `Hadron <name>: n = <n> must not be zero` | `include/General/Hadron.hxx:69-70` |
+| the slots match the kind: a baryon has 3 slots and no antiquark; a meson has 2 slots, a quark first and an antiquark second | `Hadron <name>: slots (<f>) do not match its kind (baryon: 3 quarks; meson: quark, antiquark)` | `include/General/Hadron.hxx:60-62`, `:81-85` |
+| a baryon has at least one operator term | `Hadron <name>: a baryon needs at least one operator term, found none` | `include/General/Hadron.hxx:63-64` |
+| every operator term has flavors that are a rearrangement of the slots | `Hadron <name>: term <i> has flavors (<q>), which are not a rearrangement of the slots (<f>)` | `include/General/Hadron.hxx:65-70` |
+| $n_H\ne0$ | `Hadron <name>: n = <n> must not be zero` | `include/General/Hadron.hxx:71-72` |
 
 `Channel::validate()` calls `validate()` for the four hadrons of a row (`include/General/TwoHadron.hxx:79-84`). It is called for every row at the start of `gen_lst_general`, and for the selected row at the start of `generate_looplist` (Section 6.5).
 
 ### 4.6 Adding a hadron
 
-1. Add one constant to `include/General/HadronCatalog.hxx`. For a baryon, use `Hadron::baryon(name, abbr, slots, n, terms)` as on the lines of the existing baryons (`include/General/HadronCatalog.hxx:17-21`). For a meson, use `Hadron::meson_ps(name, abbr, slots, n)` or `Hadron::meson_vec(name, abbr, slots, n)` as on the lines of the existing mesons (`include/General/HadronCatalog.hxx:24-30`).
+1. Add one constant to `include/General/HadronCatalog.hxx`. For a baryon, use `Hadron::baryon(name, abbr, slots, n, terms)` as on the lines of the existing baryons (`include/General/HadronCatalog.hxx:17-21`). For a meson, use `Hadron::meson_ps(name, abbr, slots, n)` or `Hadron::meson_vec(name, abbr, slots, n)` as on the lines of the existing mesons (`include/General/HadronCatalog.hxx:26-32`).
 2. Take $n_H$ from the definition of the block of hadron_force that will be used with the list. Write that definition in the form of the relation of Section 3.3, for a baryon or for a meson, and read off $n_H$ (Section 4.3). Write the operator terms for the same operator $H$.
 3. Use the hadron in a row of the channel table (Section 5.4).
 4. Run `make general`. It compiles `gen_lst_general` again, and it compiles `test_general` again because a header has changed (output of `make -n -W include/General/HadronCatalog.hxx general`).
@@ -462,10 +478,10 @@ With $n_{\rm Neutron}=-1/2$, a sink with one neutron has $\kappa=-1$. The log sh
 
 A hadron that is not used in the channel table is not checked by any test. Once the hadron is used in a row, two tests run on that row:
 
-- `catalog` calls `validate()` for every row (`progs/test_general.cxx:172`). This checks only the four conditions of Section 4.5.
-- `sparse_against_dense` compares, for every pair of source spins of the row, the list from `build_looplist` with the dense evaluation `eval_dense` at every $\xi'$ (`progs/test_general.cxx:400-420`). For $n_q=6$ it takes only two pairs of source spins (Section 8.3).
+- `catalog` calls `validate()` for every row (`progs/test_general.cxx:171`). This checks only the five conditions of Section 4.5.
+- `sparse_against_dense` compares, for every pair of source spins of the row, the list from `build_looplist` with the dense evaluation `eval_dense` at every $\xi'$ (`progs/test_general.cxx:389-409`). For $n_q=6$ it takes only two pairs of source spins (Section 8.3).
 
-Both sides of `sparse_against_dense` use the same permutation table, made once by `make_perms` (`progs/test_general.cxx:366`, `:376`, `:386`). The test therefore checks only how `build_looplist` assembles the list from that table. No test checks the values of $n_H$, the operator terms, $\kappa$ or $W$ of a new row. The tests with fixed expected values (`kappa_and_slots`, `uca_names`, `W_rows`, `perms_hidden_charm`, `element_counts`, `build_stats`) list existing rows or their pairs of hadrons, and do not include a new row. The user of a new row has to compare $n_H$ and the operator terms with the definition of the block of hadron_force, as in step 2 and Section 4.3.
+Both sides of `sparse_against_dense` use the same permutation table, made once by `make_perms` (`progs/test_general.cxx:355`, `:365`, `:375`). The test therefore checks only how `build_looplist` assembles the list from that table. No test checks the values of $n_H$, the operator terms, $\kappa$ or $W$ of a new row. The tests with fixed expected values (`kappa_and_slots`, `uca_names`, `W_rows`, `perms_hidden_charm`, `element_counts`, `build_stats`) list existing rows or their pairs of hadrons, and do not include a new row. The user of a new row has to compare $n_H$ and the operator terms with the definition of the block of hadron_force, as in step 2 and Section 4.3.
 
 In addition, `gen_lst_general` validates every row before it does anything else (Section 6.5).
 
@@ -520,31 +536,39 @@ Two rows may have the same hadrons. Only their names must differ.
 4. Run `make check`. The tests `catalog` and `sparse_against_dense` run on the new row. Section 4.6 states what they check, and that no test checks $n_H$, the operator terms, $\kappa$ or $W$ of a new row.
 5. Run `./gen_lst_general <opath> <K_uca>` for the new row (Section 6.2).
 
-The test `uca_names` checks that the 16 names of Section 5.1 exist and that the table has no duplicate name (`progs/test_general.cxx:200-212`). It does not fail for an additional row with a new name.
+The test `uca_names` checks that the 16 names of Section 5.1 exist and that the table has no duplicate name (`progs/test_general.cxx:199-211`). It does not fail for an additional row with a new name.
 
 ## Chapter 6: Usage
 
 ### 6.1 Building
 
-The Makefile has these targets for the generator (`Makefile:19-39`):
+The Makefile has these targets (`Makefile:3-29`):
 
 | Target | Action |
 |---|---|
+| `all` | the target `general`; `make` without a target builds it |
+| `clean` | the target `clean_general` |
 | `gen_lst_general` | compiles `progs/gen_lst_general.cxx` with `CXXFLAGS_GENERAL` and the macro `GENERAL_GIT_REVISION` |
 | `test_general` | compiles `progs/test_general.cxx` with `CXXFLAGS_GENERAL` |
 | `general` | both executables |
 | `check` | builds `test_general` and runs `./test_general` without options |
 | `clean_general` | removes both executables |
 
-`CXXFLAGS_GENERAL` is `-std=c++17 -O2 -Wall -Wextra -I ./include` (`Makefile:20`). The compiler is `$(CXX)`, which the Makefile sets to `g++` (`Makefile:1`). The code needs a compiler for C++17 with `std::filesystem`. No other library is used (`Makefile:20`, `Makefile:27`, `Makefile:30`).
+`CXXFLAGS_GENERAL` is `-std=c++17 -O2 -Wall -Wextra -I ./include` (`Makefile:10`). The compiler is `$(CXX)`, which the Makefile sets to `g++` (`Makefile:1`). The code needs a compiler for C++17 with `std::filesystem`. No other library is used (`Makefile:10`, `Makefile:17`, `Makefile:20`).
 
-The target `gen_lst_general` depends on `FORCE` and is rebuilt at every `make gen_lst_general` (`Makefile:26`, `:38`). The macro `GENERAL_GIT_REVISION` is the output of `git rev-parse HEAD`, followed by `-dirty` when `git diff --quiet HEAD` reports a change of a tracked file (`Makefile:22`). Untracked files do not add `-dirty` (general knowledge). The program writes the macro into the key `revision` of `info.txt`. Without the macro, the value is `unknown` (`progs/gen_lst_general.cxx:14-18`, `:69`).
+The target `gen_lst_general` depends on `FORCE` and is rebuilt at every `make gen_lst_general` (`Makefile:16`, `:28`). The macro `GENERAL_GIT_REVISION` takes one of three values (`Makefile:12`):
+
+- `<hash>`, the output of `git rev-parse HEAD`, when `git diff --quiet HEAD` reports no change of a tracked file;
+- `<hash>-dirty` when `git diff --quiet HEAD` reports a change;
+- `unknown` when `git rev-parse HEAD` prints nothing, as outside a git checkout.
+
+Untracked files do not add `-dirty` (general knowledge). In a copy of `Makefile`, `include/` and `progs/` outside any git checkout, `make -n gen_lst_general` printed the command with `-DGENERAL_GIT_REVISION='"unknown"'` (output of `make -n gen_lst_general`). In the repository, `make -n -B` printed the commands of both executables (output of `make -n -B`). `make -n clean` printed `rm -f gen_lst_general test_general` (output of `make -n clean`). The program writes the macro into the key `revision` of `info.txt`. Without the macro, the value is `unknown` (`progs/gen_lst_general.cxx:14-18`, `:69`).
 
 The build of this document's runs printed (output of `make -B gen_lst_general test_general`):
 
 ```
 g++ -std=c++17 -O2 -Wall -Wextra -I ./include
-    -DGENERAL_GIT_REVISION='"b4818df829b3d13ad767b4870613b48886799118"'
+    -DGENERAL_GIT_REVISION='"2c3c7e793dbf01eac2f071144f1a9b88ed8e4295"'
     progs/gen_lst_general.cxx -o gen_lst_general
 g++ -std=c++17 -O2 -Wall -Wextra -I ./include progs/test_general.cxx -o test_general
 ```
@@ -559,7 +583,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -I ./include progs/test_general.cxx -o test_gen
 ```
 
 - `--list` prints one line per row of the table: $K_{\rm uca}$, the two sink hadrons, `<-`, and the two source hadrons (`progs/gen_lst_general.cxx:52-61`). No argument may follow `--list`.
-- `<opath>` is the output directory. It is created if it does not exist (`include/General/Generate.hxx:148`). The first argument must not begin with `--` unless it is `--list` (`progs/gen_lst_general.cxx:62-65`).
+- `<opath>` is the output directory. The lists are written below `<opath>/loop.2b_______.lst/` (Section 7.1). The directory is created if it does not exist (`include/General/Generate.hxx:151`). The first argument must not begin with `--` unless it is `--list` (`progs/gen_lst_general.cxx:62-65`).
 - `--overwrite` allows existing output files to be replaced (Section 7.5). It may stand anywhere after `<opath>` (`progs/gen_lst_general.cxx:71-80`).
 - `K_uca ...` selects rows by name. Without names, all rows are generated in the order of the table (`progs/gen_lst_general.cxx:82-84`). With names, the rows are generated in the order of the names (`:86-94`). A name given twice is generated twice. Without `--overwrite`, the second generation stops because the files of the first exist (Section 6.5). The following run printed `gen_lst_general: 1 channels succeeded, 1 failed` and ended with code 1 (output of the command below):
 
@@ -567,7 +591,7 @@ g++ -std=c++17 -O2 -Wall -Wextra -I ./include progs/test_general.cxx -o test_gen
 ./gen_lst_general out4 Jpsi__PiP___Jpsi__PiP__ Jpsi__PiP___Jpsi__PiP__
 ```
 
-Example: `./gen_lst_general out LambC_DbarZ_LambC_DbarZ` writes the four lists and the `info.txt` of one channel into `out/loop.LambC_DbarZ_LambC_DbarZ.lst/`.
+Example: `./gen_lst_general out LambC_DbarZ_LambC_DbarZ` writes the four lists and the `info.txt` of one channel into `out/loop.2b_______.lst/loop.LambC_DbarZ_LambC_DbarZ.lst/`.
 
 ### 6.3 Exit codes
 
@@ -581,16 +605,16 @@ The exit codes are returned on these lines (`progs/gen_lst_general.cxx:32-35`, `
 
 ### 6.4 The log
 
-`generate_looplist` writes the log of each channel to standard output. Every line begins with `[<K_uca>] ` (`include/General/Generate.hxx:87`). The lines are, in this order:
+`generate_looplist` writes the log of each channel to standard output. Every line begins with `[<K_uca>] ` (`include/General/Generate.hxx:90`). The lines are, in this order:
 
-1. `sink`: the names of $H_1$ and $H_2$, the slot flavors $f$, $n_{H_1}$, $n_{H_2}$, $\lvert G_{H_1}\rvert$, $\lvert G_{H_2}\rvert$ and $\kappa$ (`include/General/Generate.hxx:90-92`).
-2. `source ... term <i>`: one line per source term with $c$ and $q$ (`:93-96`).
-3. `W = `: the rows of $W$ in the form of Section 3.4 (`:97-98`).
-4. `perm rows per source term:`: for each source term, $\lvert G\rvert$ if the term has an ordering and 0 otherwise, then the total number of rows of the permutation table (`:101-104`).
-5. `removed <path>`: only with `--overwrite` and an existing `info.txt` (`:143-146`).
-6. `wrote <path>`: one line per list file with `n_entries`, `n_dropped`, `max_abs_dropped` and `min_abs_kept`, where a missing value is printed as `none` (`:158-160`, `:77`).
+1. `sink`: the names of $H_1$ and $H_2$, the slot flavors $f$, $n_{H_1}$, $n_{H_2}$, $\lvert G_{H_1}\rvert$, $\lvert G_{H_2}\rvert$ and $\kappa$ (`include/General/Generate.hxx:93-95`).
+2. `source ... term <i>`: one line per source term with $c$ and $q$ (`:96-99`).
+3. `W = `: the rows of $W$ in the form of Section 3.4 (`:100-101`).
+4. `perm rows per source term:`: for each source term, $\lvert G\rvert$ if the term has an ordering and 0 otherwise, then the total number of rows of the permutation table (`:104-107`).
+5. `removed <path>`: only with `--overwrite` and an existing `info.txt` (`:146-149`).
+6. `wrote <path>`: one line per list file with `n_entries`, `n_dropped`, `max_abs_dropped` and `min_abs_kept`, where a missing value is printed as `none` (`:161-163`, `:80`).
 
-Floating-point values are printed with `%.17g` (`include/General/Generate.hxx:72-76`). The coefficients of the `W` line are the exception: they are printed with `%+.4f` (`include/General/WTensor.hxx:48`). After all channels, `gen_lst_general` prints a summary line and one line per failed channel (`progs/gen_lst_general.cxx:119-120`).
+Floating-point values are printed with `%.17g` (`include/General/Generate.hxx:75-79`). The coefficients of the `W` line are the exception: they are printed with `%+.4f` (`include/General/WTensor.hxx:48`). After all channels, `gen_lst_general` prints a summary line and one line per failed channel (`progs/gen_lst_general.cxx:119-120`).
 
 The log of the channel `Jpsi__PiP___Jpsi__PiP__` in the run of all channels is (output of `./gen_lst_general out`):
 
@@ -601,7 +625,13 @@ The log of the channel `Jpsi__PiP___Jpsi__PiP__` in the run of all channels is (
 [Jpsi__PiP___Jpsi__PiP__] W = +1.0000*{1234}
 [Jpsi__PiP___Jpsi__PiP__] perm rows per source term: 1 (total 1)
 [Jpsi__PiP___Jpsi__PiP__] wrote
-    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.0:
+    out/loop.2b_______.lst/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.0:
+    n_entries = 144, n_dropped = 0, max_abs_dropped = none, min_abs_kept = 1
+[Jpsi__PiP___Jpsi__PiP__] wrote
+    out/loop.2b_______.lst/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.1:
+    n_entries = 144, n_dropped = 0, max_abs_dropped = none, min_abs_kept = 1
+[Jpsi__PiP___Jpsi__PiP__] wrote
+    out/loop.2b_______.lst/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.2:
     n_entries = 144, n_dropped = 0, max_abs_dropped = none, min_abs_kept = 1
 ```
 
@@ -625,29 +655,29 @@ The table is checked before the arguments, also for `--list` (`progs/gen_lst_gen
 
 Then each selected channel is generated by `generate_looplist`. An exception of type `std::invalid_argument`, `std::out_of_range` or `std::runtime_error` stops only that channel (`progs/gen_lst_general.cxx:106-117`). The program continues with the next channel. At the end it prints, on standard output, `gen_lst_general: <k> channels succeeded, <m> failed`, and for each failed channel a line `  FAILED <K_uca>: <exception type>: <message>` (`:119-120`). The exit code is 1 if one channel failed (`:121`). Exceptions of other types are not caught. An uncaught exception calls `std::terminate` (general knowledge).
 
-`generate_looplist` checks, in this order (`include/General/Generate.hxx:68-206`):
+`generate_looplist` checks, in this order (`include/General/Generate.hxx:71-209`):
 
 | Condition | Exception and message | Lines |
 |---|---|---|
-| a hadron of the row fails `validate()` | `std::invalid_argument`, message of Section 4.5 | `include/General/Generate.hxx:71` |
-| the permutation table is empty: no source term is a rearrangement of the sink slots | `std::invalid_argument`: `generate_looplist: <K_uca>: the permutation table is empty; sink flavors f = (<f>), source term flavors q = (<q>) ...` | `include/General/Generate.hxx:106-111` |
-| two pairs of source spins give the same file path | `std::invalid_argument`: `generate_looplist: <K_uca>: several source spin pairs map to one list file: <path> <- (<spin>, <spin>) ...;` | `include/General/Generate.hxx:115-132` |
-| without `--overwrite`: a list file or `info.txt` of the channel exists | `std::runtime_error`: `generate_looplist: <K_uca>: output files exist and overwrite is not set: <paths>` | `include/General/Generate.hxx:133-141` |
-| without `--overwrite`: the existence of a target path cannot be determined | exception of `std::filesystem::exists` | `include/General/Generate.hxx:137` |
-| with `--overwrite`: the existence of `info.txt` cannot be determined, or `info.txt` cannot be removed | exception of `std::filesystem::exists` or `std::filesystem::remove` | `include/General/Generate.hxx:143-144` |
-| a directory cannot be created | exception of `std::filesystem::create_directories` | `include/General/Generate.hxx:148` |
+| a hadron of the row fails `validate()` | `std::invalid_argument`, message of Section 4.5 | `include/General/Generate.hxx:74` |
+| the permutation table is empty: no source term is a rearrangement of the sink slots | `std::invalid_argument`: `generate_looplist: <K_uca>: the permutation table is empty; sink flavors f = (<f>), source term flavors q = (<q>) ...` | `include/General/Generate.hxx:109-114` |
+| two pairs of source spins give the same file path | `std::invalid_argument`: `generate_looplist: <K_uca>: several source spin pairs map to one list file: <path> <- (<spin>, <spin>) ...;` | `include/General/Generate.hxx:118-135` |
+| without `--overwrite`: a list file or `info.txt` of the channel exists | `std::runtime_error`: `generate_looplist: <K_uca>: output files exist and overwrite is not set: <paths>` | `include/General/Generate.hxx:136-144` |
+| without `--overwrite`: the existence of a target path cannot be determined | exception of `std::filesystem::exists` | `include/General/Generate.hxx:140` |
+| with `--overwrite`: the existence of `info.txt` cannot be determined, or `info.txt` cannot be removed | exception of `std::filesystem::exists` or `std::filesystem::remove` | `include/General/Generate.hxx:146-147` |
+| a directory cannot be created | exception of `std::filesystem::create_directories` | `include/General/Generate.hxx:151` |
 | an element of a source coefficient has a wrong number of packed indices | `std::invalid_argument`: `build_looplist: hadron <name> has <m> slots, but an element of its coefficient for i_spin=<i> has <k> entries` | `include/General/BuildLoopList.hxx:46-56` |
 | a list file cannot be opened, written or renamed | `std::runtime_error`: `save_hal: cannot open <path>.tmp`, `save_hal: writing <N> bytes to <path>.tmp failed`, or `save_hal: renaming <path>.tmp to <path> failed: <reason>` | `include/General/HalFormat.hxx:111-119` |
-| `info.txt.tmp` cannot be opened or written | `std::runtime_error`: `generate_looplist: cannot open <path>` or `generate_looplist: writing <path> failed` | `include/General/Generate.hxx:200-204` |
-| `info.txt.tmp` cannot be renamed | exception of `std::filesystem::rename` | `include/General/Generate.hxx:206` |
+| `info.txt.tmp` cannot be opened or written | `std::runtime_error`: `generate_looplist: cannot open <path>` or `generate_looplist: writing <path> failed` | `include/General/Generate.hxx:203-207` |
+| `info.txt.tmp` cannot be renamed | exception of `std::filesystem::rename` | `include/General/Generate.hxx:209` |
 
 The exceptions of `std::filesystem` are of type `std::filesystem::filesystem_error`, which is derived from `std::runtime_error` (general knowledge). `gen_lst_general` reports them as `std::runtime_error`.
 
-The checks of the first five rows come before any file or directory is removed or created (`include/General/Generate.hxx:143-148`). A channel that stops at one of them leaves the output directory unchanged. The tests `generate_flavor_mismatch`, `generate_invalid_hadron` and `generate_no_overwrite` check this (Section 8.3).
+The checks of the first five rows come before any file or directory is removed or created (`include/General/Generate.hxx:146-151`). A channel that stops at one of them leaves the output directory unchanged. The tests `generate_flavor_mismatch`, `generate_invalid_hadron` and `generate_no_overwrite` check this (Section 8.3).
 
 Two of the checks cannot fail for a row that passed `validate()`:
 
-- The number of packed indices of an element is 3 for `baryon_Cg5` and 2 for the meson kinds (`include/General/Chi.hxx:65`, `:87`). `validate()` requires 3 slots for a baryon and 2 for a meson, and the factory function ties the `ChiKind` to the kind (Section 2.2, Section 4.5). The test `build_cd_length` reaches the check by calling `build_looplist` directly with a baryon of two slots (`progs/test_general.cxx:354-361`).
+- The number of packed indices of an element is 3 for `baryon_Cg5` and 2 for the meson kinds (`include/General/Chi.hxx:65`, `:87`). `validate()` requires 3 slots for a baryon and 2 for a meson, and the factory function ties the `ChiKind` to the kind (Section 2.2, Section 4.5). The test `build_cd_length` reaches the check by calling `build_looplist` directly with a baryon of two slots (`progs/test_general.cxx:343-350`).
 - For one channel, `spin_str` takes a fixed number of digits from each source hadron (Section 7.2). Different pairs of source spins therefore give different file names.
 
 With the existing output of the channel `Jpsi__PiP___Jpsi__PiP__` and without `--overwrite`, the program printed the four log lines up to `perm rows per source term` and then (output of `./gen_lst_general out Jpsi__PiP___Jpsi__PiP__`):
@@ -656,33 +686,36 @@ With the existing output of the channel `Jpsi__PiP___Jpsi__PiP__` and without `-
 gen_lst_general: 0 channels succeeded, 1 failed
   FAILED Jpsi__PiP___Jpsi__PiP__: std::runtime_error: generate_looplist:
     Jpsi__PiP___Jpsi__PiP__: output files exist and overwrite is not set:
-    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.0,
-    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.1,
-    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.2,
-    out/loop.Jpsi__PiP___Jpsi__PiP__.lst/info.txt
+    out/loop.2b_______.lst/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.0,
+    out/loop.2b_______.lst/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.1,
+    out/loop.2b_______.lst/loop.Jpsi__PiP___Jpsi__PiP__.lst/spinor_rela/perm_full/loop_lst.2,
+    out/loop.2b_______.lst/loop.Jpsi__PiP___Jpsi__PiP__.lst/info.txt
 ```
 
 The exit code was 1.
 
-A failure after the first file was written leaves the list files written up to that point. `info.txt` is written after all list files (`include/General/Generate.hxx:150-206`). A channel directory without `info.txt` therefore belongs to an incomplete run. With `--overwrite`, an existing `info.txt` is removed before the first list file is written (`:143-146`). A `.tmp` file of a failed write is not removed (`include/General/HalFormat.hxx:106-121`).
+A failure after the first file was written leaves the list files written up to that point. `info.txt` is written after all list files (`include/General/Generate.hxx:153-209`). A channel directory without `info.txt` therefore belongs to an incomplete run. With `--overwrite`, an existing `info.txt` is removed before the first list file is written (`:146-149`). A `.tmp` file of a failed write is not removed (`include/General/HalFormat.hxx:106-121`).
 
 ## Chapter 7: Output
 
 ### 7.1 Directory layout
 
-For one channel, `generate_looplist` writes (`include/General/Generate.hxx:40-48`, `:113-114`):
+For one channel, `generate_looplist` writes (`include/General/Generate.hxx:40-51`, `:116-117`):
 
 ```
 <opath>/
-└─ loop.<K_uca>.lst/
-   ├─ info.txt
-   └─ spinor_rela/
-      └─ perm_full/
-         ├─ loop_lst.<spin_str>      one file per pair of source spins
-         └─ ...
+└─ loop.2b_______.lst/
+   └─ loop.<K_uca>.lst/
+      ├─ info.txt
+      └─ spinor_rela/
+         └─ perm_full/
+            ├─ loop_lst.<spin_str>      one file per pair of source spins
+            └─ ...
 ```
 
-hadron_force opens the file `./<rfile_uca>/<src_op_str>/<perm_dir>/loop_lst.<src_spin_str>` (the hadron_force manual, Sec. 7.7). In that path, `src_op_str` is `spinor_rela` for the relativistic source and `perm_dir` is `perm_full` (the hadron_force manual, Sec. 7.7). The directory `loop.<K_uca>.lst` is the last component of `rfile_uca`.
+hadron_force opens the file `./<rfile_uca>/<src_op_str>/<perm_dir>/loop_lst.<src_spin_str>` (the hadron_force manual, Sec. 7.7). In that path, `src_op_str` is `spinor_rela` for the relativistic source and `perm_dir` is `perm_full` (the hadron_force manual, Sec. 7.7). The directory `loop.<K_uca>.lst` is the last component of `rfile_uca`. The hadron_force manual gives `loop.lst/loop.2b_______.lst/loop.Prot__Neut__Prot__Neut_.lst` as an example of `rfile_uca` (the hadron_force manual, Sec. 4.7). The constant `two_hadron_dir_name` is `loop.2b_______.lst` (`include/General/Generate.hxx:41`). Its comment states that `<opath>` corresponds to the directory that hadron_force reads as `./loop.lst` (code comment: `include/General/Generate.hxx:40`).
+
+To use the output with hadron_force, give as `<opath>` the directory that hadron_force reads as `./loop.lst`. Then a list file has the path that hadron_force opens for a value of `rfile_uca` of the form `loop.lst/loop.2b_______.lst/loop.<K_uca>.lst` (comparison by reading).
 
 ### 7.2 File names: `spin_str`
 
@@ -694,7 +727,7 @@ hadron_force opens the file `./<rfile_uca>/<src_op_str>/<perm_dir>/loop_lst.<src
 | `meson_g5` | none | none |
 | `meson_gk` | none | $k'-1=$ `i_spin` ($0,1,2$) |
 
-Examples checked by the test `spin_str_and_paths` (`progs/test_general.cxx:580-589`):
+Examples checked by the test `spin_str_and_paths` (`progs/test_general.cxx:569-578`):
 
 | Source | `i_spin1`, `i_spin2` | `spin_str` |
 |---|---|---|
@@ -707,7 +740,7 @@ Examples checked by the test `spin_str_and_paths` (`progs/test_general.cxx:580-5
 
 The hadron_force manual describes `src_spin_str` as one digit per source spin index, with the spinor digits before the vector digits (the hadron_force manual, Sec. 7.7). For the vector index of a vector meson, hadron_force adds no offset to the digit (the hadron_force manual, Sec. 7.7).
 
-The loop over source spins runs over `i_spin1` outside and `i_spin2` inside (`include/General/Generate.hxx:150-151`). Each channel has `n_spin1 * n_spin2` files, with `n_spin` from Section 2.2 (`include/General/TwoHadron.hxx:58-59`).
+The loop over source spins runs over `i_spin1` outside and `i_spin2` inside (`include/General/Generate.hxx:153-154`). Each channel has `n_spin1 * n_spin2` files, with `n_spin` from Section 2.2 (`include/General/TwoHadron.hxx:58-59`).
 
 ### 7.3 Byte layout of a list file
 
@@ -722,15 +755,15 @@ The loop over source spins runs over `i_spin1` outside and `i_spin2` inside (`in
 | 20 | $n_q N$ | packed indices ${\rm cd}(\xi'_1),\dots,{\rm cd}(\xi'_{n_q})$ of each element, one byte each, element by element |
 | $20+n_qN$ | $16N$ | real part and imaginary part of each coefficient, IEEE-754 doubles |
 
-The file size is $20+(n_q+16)N$ bytes. An empty list gives a file of 20 bytes. `hal_bytes` calls `LoopList::validate()`, which bounds every packed index by $n_c n_d$ (`include/General/HalFormat.hxx:73-75`, `include/Core/LoopList.hxx:99-126`).
+The file size is $20+(n_q+16)N$ bytes. An empty list gives a file of 20 bytes. `hal_bytes` calls `LoopList::validate()`, which bounds every packed index by $n_c n_d$ (`include/General/HalFormat.hxx:73-75`, `include/Core/LoopList.hxx:88-115`).
 
-The checksum `crc1` uses the polynomial `0x04C11DB7`, the initial value `0xFFFFFFFF`, the most significant bit first, and inverts all bits at the end (`include/General/HalFormat.hxx:25-44`). Its value for the nine bytes `123456789` is `0xFC891918` (`progs/test_general.cxx:476-480`). These parameters are those of the CRC called CRC-32/BZIP2 (general knowledge). The hadron_force manual describes the same header, the same element layout and a comparison of both checksums by `crc1` when hadron_force reads a list (the hadron_force manual, Sec. 7.7).
+The checksum `crc1` uses the polynomial `0x04C11DB7`, the initial value `0xFFFFFFFF`, the most significant bit first, and inverts all bits at the end (`include/General/HalFormat.hxx:25-44`). Its value for the nine bytes `123456789` is `0xFC891918` (`progs/test_general.cxx:465-469`). These parameters are those of the CRC called CRC-32/BZIP2 (general knowledge). The hadron_force manual describes the same header, the same element layout and a comparison of both checksums by `crc1` when hadron_force reads a list (the hadron_force manual, Sec. 7.7).
 
-`load_hal` reads a file back (`include/General/HalFormat.hxx:123-174`). It is used by the tests. It throws `std::runtime_error` when the file cannot be opened or read, when it is shorter than 20 bytes, when its size differs from $20+(n_q+16)N$, or when a checksum differs from the header (`:127-161`). At the end it calls `LoopList::validate()` (`:172`). That function throws `std::invalid_argument` when $n_q$ is not positive, and `std::out_of_range` when a packed index is outside $0\le{\rm cd}<12$ (`include/Core/LoopList.hxx:99-126`).
+`load_hal` reads a file back (`include/General/HalFormat.hxx:123-176`). It is used by the tests. It throws `std::runtime_error` when the file cannot be opened or read, when it is shorter than 20 bytes, when its size differs from $20+(n_q+16)N$, or when a checksum differs from the header (`:129-163`). At the end it calls `LoopList::validate()` (`:174`). That function throws `std::invalid_argument` when $n_q$ is not positive, and `std::out_of_range` when a packed index is outside $0\le{\rm cd}<12$ (`include/Core/LoopList.hxx:88-115`).
 
 ### 7.4 `info.txt`
 
-`info.txt` has one `key = value` line per item (`include/General/Generate.hxx:163-195`):
+`info.txt` has one `key = value` line per item (`include/General/Generate.hxx:166-198`):
 
 | Key | Value |
 |---|---|
@@ -749,7 +782,7 @@ The checksum `crc1` uses the polynomial `0x04C11DB7`, the initial value `0xFFFFF
 | `compiler` | the macro `__VERSION__` of the compiler |
 | `created` | local time of the run, `%Y-%m-%dT%H:%M:%S%z` |
 
-The source spins are written by `chi_spin_text`: `alp=<alpha'>`, `gamma_5`, or `gamma_<k'>` (`include/General/Chi.hxx:103-112`). The checksums are the header values of the file, as eight hexadecimal digits (`include/General/Generate.hxx:78-82`, `:188-189`). Floating-point values are written with `%.17g`, except the coefficients of the key `W`, which are written with `%+.4f` (`include/General/WTensor.hxx:48`).
+The source spins are written by `chi_spin_text`: `alp=<alpha'>`, `gamma_5`, or `gamma_<k'>` (`include/General/Chi.hxx:103-112`). The checksums are the header values of the file, as eight hexadecimal digits (`include/General/Generate.hxx:81-85`, `:191-192`). Floating-point values are written with `%.17g`, except the coefficients of the key `W`, which are written with `%+.4f` (`include/General/WTensor.hxx:48`).
 
 The `info.txt` of `LambC_DbarZ_LambC_DbarZ` is (output of `./gen_lst_general out`):
 
@@ -782,24 +815,24 @@ file = loop_lst.2 alp=2 gamma_5 n_entries=1056 n_dropped=186 max_abs_dropped=0
     min_abs_kept=0.40824829046386307 crc_idx=EC339F87 crc_coeff=644000E0
 file = loop_lst.3 alp=3 gamma_5 n_entries=1056 n_dropped=186 max_abs_dropped=0
     min_abs_kept=0.40824829046386307 crc_idx=54612DB2 crc_coeff=975E7BDB
-revision = b4818df829b3d13ad767b4870613b48886799118
+revision = 2c3c7e793dbf01eac2f071144f1a9b88ed8e4295
 compiler = 16.2.0
-created = 2026-12-19T22:56:09+0900
+created = 2026-12-20T13:53:59+0900
 ```
 
 ### 7.5 How files are written, and `--overwrite`
 
-Each list file is written to `<path>.tmp` and then renamed to `<path>` (`include/General/HalFormat.hxx:104-121`). `info.txt` is written in the same way, after all list files of the channel (`include/General/Generate.hxx:197-206`). A file with the final name is therefore complete.
+Each list file is written to `<path>.tmp` and then renamed to `<path>` (`include/General/HalFormat.hxx:104-121`). `info.txt` is written in the same way, after all list files of the channel (`include/General/Generate.hxx:200-209`). A file with the final name is therefore complete.
 
-Without `--overwrite`, all target paths of the channel are checked before anything is created (`include/General/Generate.hxx:133-141`). If one exists, the channel stops and no file of the channel changes (Section 6.5).
+Without `--overwrite`, all target paths of the channel are checked before anything is created (`include/General/Generate.hxx:136-144`). If one exists, the channel stops and no file of the channel changes (Section 6.5).
 
 With `--overwrite`:
 
-1. an existing `info.txt` of the channel is removed, and the log shows `removed <path>` (`include/General/Generate.hxx:142-146`);
+1. an existing `info.txt` of the channel is removed, and the log shows `removed <path>` (`include/General/Generate.hxx:145-149`);
 2. each list file is written and renamed over the existing file;
 3. `info.txt` is written last.
 
-Files in the channel directory that the run does not write are not removed. The code has no other call that removes a file (`include/General/Generate.hxx:68-208`).
+Files in the channel directory that the run does not write are not removed. The code has no other call that removes a file (`include/General/Generate.hxx:71-211`).
 
 ### 7.6 Number of elements per file
 
@@ -820,13 +853,13 @@ The run of all channels wrote these numbers of elements $N$ (`n_entries`) and dr
 | `LambC_DstbZ_SgCPP_DstM_`, `SgCPP_DstM__SgCPP_DstM_` | 5 | 504 | 0 |
 | `SgCPP_DstbZ_SgCPP_DstbZ` | 5 | 1260 | 126 |
 
-Where one value is given, it holds for every file of the channel. The four files of `Prot__Prot__Prot__Prot_` with equal source spins have 0 elements and a size of 20 bytes. The test `element_counts` checks `n_entries` for these files only: every file of the first six rows of the table, `loop_lst.0` of the five rows with a pseudoscalar meson, and `loop_lst.00`, `loop_lst.01` and `loop_lst.02` of the five rows with a vector meson (`progs/test_general.cxx:310-338`). The test `build_stats` checks `n_dropped` for `loop_lst.0` of `ProtDM____ProtDM`, `loop_lst.00` of `Prot__Prot__Prot__Prot_` and `loop_lst.0` of `Jpsi__PiP___Jpsi__PiP__` (`progs/test_general.cxx:340-351`). The other values of the table come from the run only, and no test requires them.
+Where one value is given, it holds for every file of the channel. The four files of `Prot__Prot__Prot__Prot_` with equal source spins have 0 elements and a size of 20 bytes. The test `element_counts` checks `n_entries` for these files only: every file of the first six rows of the table, `loop_lst.0` of the five rows with a pseudoscalar meson, and `loop_lst.00`, `loop_lst.01` and `loop_lst.02` of the five rows with a vector meson (`progs/test_general.cxx:299-327`). The test `build_stats` checks `n_dropped` for `loop_lst.0` of `ProtDM____ProtDM`, `loop_lst.00` of `Prot__Prot__Prot__Prot_` and `loop_lst.0` of `Jpsi__PiP___Jpsi__PiP__` (`progs/test_general.cxx:329-340`). The other values of the table come from the run only, and no test requires them.
 
 ## Chapter 8: Tests and reference data
 
 ### 8.1 `make check`
 
-`make check` builds `test_general` and runs it without options (`Makefile:32-33`). Each test prints `PASS <name>`, `FAIL <name> (<k> checks failed)` or `SKIP <name> (no <option>)` (`progs/test_general.cxx:75-81`, `:712-719`). A failed `CHECK` prints its file, line and condition (`progs/test_general.cxx:37-44`). The last line gives the counts (`progs/test_general.cxx:838-839`).
+`make check` builds `test_general` and runs it without options (`Makefile:22-23`). Each test prints `PASS <name>`, `FAIL <name> (<k> checks failed)` or `SKIP <name> (no <option>)` (`progs/test_general.cxx:74-80`, `:701-708`). A failed `CHECK` prints its file, line and condition (`progs/test_general.cxx:36-43`). The last line gives the counts (`progs/test_general.cxx:828-829`).
 
 Without options, the two tests that need reference data are skipped. The run printed (output of `make check`):
 
@@ -836,7 +869,7 @@ SKIP against_hadron_force_files (no --hf-dir)
 test_general: 0 failed, 28 passed, 2 skipped
 ```
 
-With both directories, no test is skipped (output of `./test_general --legacy-dir uca_lst --hf-dir <dir>`). Here `uca_lst/` is the untracked directory of Section 0.4, and `<dir>` is the directory of Section 8.5:
+With both directories, no test is skipped (output of `./test_general --legacy-dir uca_lst --hf-dir <dir>`). Here `uca_lst/` is the untracked directory of Section 0.4, and `<dir>` is the directory `loop.lst.BM` of hadron_force (Section 8.5):
 
 ```
 PASS against_legacy_files
@@ -850,46 +883,46 @@ test_general: 0 failed, 30 passed, 0 skipped
 |---|---|
 | `./test_general` | runs all tests; the two reference tests are skipped |
 | `./test_general --legacy-dir <dir>` | also runs `against_legacy_files` with the 52 files in `<dir>` (Section 8.4) |
-| `./test_general --hf-dir <dir>` | also runs `against_hadron_force_files` with the hadron_force lists in `<dir>` (Section 8.5) |
+| `./test_general --hf-dir <dir>` | also runs `against_hadron_force_files` with the hadron_force lists below `<dir>/loop.2b_______.lst` (Section 8.5) |
 | `./test_general --write-small-list <dir>` | writes `small.bin` and `small.hal` into `<dir>` and runs no test (Section 8.6); `<dir>` must exist |
 
-`--legacy-dir` and `--hf-dir` may be combined (`progs/test_general.cxx:794-806`). Any other argument, a missing value or a repeated option prints a usage text and exits with code 2 (`:802-804`). The exit code is 1 if a test failed and 0 otherwise (`:840`).
+`--legacy-dir` and `--hf-dir` may be combined (`progs/test_general.cxx:784-796`). Any other argument, a missing value or a repeated option prints a usage text and exits with code 2 (`:792-794`). The exit code is 1 if a test failed and 0 otherwise (`:830`).
 
-With a missing `<dir>`, `--write-small-list` printed `terminate called after throwing an instance of 'std::runtime_error'` and `what():  save_binary: cannot open file`, and ended with code 134 (output of `./test_general --write-small-list <dir>`). The exception comes from `LoopList::save_binary`, which `write_small_list` calls outside any `try` block (`progs/test_general.cxx:702-706`, `:790-793`).
+With a missing `<dir>`, `--write-small-list` printed `terminate called after throwing an instance of 'std::runtime_error'` and `what():  save_binary: cannot open file`, and ended with code 134 (output of `./test_general --write-small-list <dir>`). The exception comes from `LoopList::save_binary`, which `write_small_list` calls outside any `try` block (`progs/test_general.cxx:691-695`, `:780-783`).
 
-A test fails if a `CHECK` fails or if it throws `std::invalid_argument`, `std::out_of_range` or `std::runtime_error` (`progs/test_general.cxx:60-82`). Exceptions of other types terminate the program (code comment: `progs/test_general.cxx:59`). Tests that write files use a new directory with a random name under the temporary directory of the system and remove it at the end (`progs/test_general.cxx:448-457`, `:546-553`).
+A test fails if a `CHECK` fails or if it throws `std::invalid_argument`, `std::out_of_range` or `std::runtime_error` (`progs/test_general.cxx:59-81`). Exceptions of other types terminate the program (code comment: `progs/test_general.cxx:58`). Tests that write files use a new directory with a random name under the temporary directory of the system and remove it at the end (`progs/test_general.cxx:437-446`, `:535-542`).
 
 ### 8.3 The tests
 
-The tests run in the order of `main` (`progs/test_general.cxx:807-836`).
+The tests run in the order of `main` (`progs/test_general.cxx:797-826`).
 
 | Group | Tests | What they check |
 |---|---|---|
 | orderings | `sign_of`, `enumerate_G`, `matching_orderings` | signs of fixed permutations; $\lvert G\rvert$ for six slot lists (2, 2, 6, 4, 48, 36); orderings of one source term; empty result for different flavors or lengths |
 | source coefficients | `chi_counts`, `chi_elements`, `chi_spin_labels` | 24 and 12 non-zero elements; values of fixed elements; digits and texts of the spins; `std::out_of_range` for `i_spin` out of range |
-| tables | `catalog`, `kappa_and_slots`, `uca_names`, `hadron_validate` | fields of some hadrons; `validate()` of every row; $\kappa$ of the 16 rows; the 16 names and no duplicate; four invalid hadrons rejected |
-| formula | `W_rows`, `perms_hidden_charm`, `perms_existing_tables` | rows of $W$ and permutation tables of the five hidden-charm channels with a pseudoscalar meson; permutation tables of the six legacy channels equal to `include/PermutationTables.hxx` |
+| tables | `catalog`, `kappa_and_slots`, `uca_names`, `hadron_validate`, `hadron_validate_no_terms` | fields of some hadrons; `validate()` of every row; $\kappa$ of the 16 rows; the 16 names and no duplicate; four invalid hadrons rejected; a baryon without operator terms rejected |
+| formula | `W_rows`, `perms_hidden_charm` | rows of $W$ and permutation tables of the five hidden-charm channels with a pseudoscalar meson |
 | lists | `element_counts`, `build_stats`, `build_cd_length`, `sparse_against_dense` | `n_entries` of some files of Section 7.6, which Section 7.6 names; the statistics of Section 3.6; the check of the element length; agreement with the dense evaluation |
 | format | `crc1`, `hal_bytes`, `hal_roundtrip`, `hal_corrupted` | checksum values; the 80 bytes of a fixed list and the 20 bytes of an empty list; write and read back; a changed byte and a missing byte are rejected by `load_hal` |
 | generation | `duplicate_paths`, `spin_str_and_paths`, `generate_channel`, `generate_no_overwrite`, `generate_overwrite_failure`, `generate_flavor_mismatch`, `generate_invalid_hadron` | paths and `spin_str`; files and `info.txt` of one channel; the behaviour of Section 6.5 and Section 7.5 without and with `--overwrite`; nothing written for a flavor mismatch or an invalid hadron |
 | references | `against_legacy_files`, `against_hadron_force_files` | Section 8.4 and Section 8.5 |
 
-The expected rows of `W_rows` are the $W$ of the five channels in the note, Sec. 7.2 (`progs/test_general.cxx:253-263`).
+The expected rows of `W_rows` are the $W$ of the five channels in the note, Sec. 7.2 (`progs/test_general.cxx:261-271`).
 
-`sparse_against_dense` compares `build_looplist` with `eval_dense` at every $\xi'$ of the $12^{n_q}$ index tuples (`progs/test_general.cxx:363-398`). Where the dense value has $\lvert\cdot\rvert\ge$ `eps_coef`, the two values must differ by less than $10^{-12}$. Elsewhere the list must have no element. The test covers every row of the table and every pair of source spins. For $n_q=6$ it covers only the pairs (0, 0) and (0, 1) (`progs/test_general.cxx:400-420`).
+`sparse_against_dense` compares `build_looplist` with `eval_dense` at every $\xi'$ of the $12^{n_q}$ index tuples (`progs/test_general.cxx:352-387`). Where the dense value has $\lvert\cdot\rvert\ge$ `eps_coef`, the two values must differ by less than $10^{-12}$. Elsewhere the list must have no element. The test covers every row of the table and every pair of source spins. For $n_q=6$ it covers only the pairs (0, 0) and (0, 1) (`progs/test_general.cxx:389-409`).
 
-`generate_overwrite_failure` replaces one list file by a non-empty directory and runs `generate_looplist` with `--overwrite` (`progs/test_general.cxx:652-669`). The run must throw `std::runtime_error` and leave no `info.txt`.
+`generate_overwrite_failure` replaces one list file by a non-empty directory and runs `generate_looplist` with `--overwrite` (`progs/test_general.cxx:641-658`). The run must throw `std::runtime_error` and leave no `info.txt`.
 
 ### 8.4 Reference files of the legacy program
 
-The 52 files of the legacy program are not in the repository. `progs/make_legacy_reference.sh <outdir>` rebuilds them (`progs/make_legacy_reference.sh:1-54`):
+The 52 files of the legacy program are not in the repository. `progs/make_legacy_reference.sh <outdir>` rebuilds them (`progs/make_legacy_reference.sh:1-55`):
 
-1. It adds a detached `git worktree` of commit `e698fc9` in a new temporary directory (`:26-38`).
-2. In the worktree, it compiles `progs/gen_lst.cxx` with `${CXX:-g++} -std=c++17 -O3 -fopenmp` and, if `BOOST_INC` is set, `-I"$BOOST_INC"`, and runs it (`progs/make_legacy_reference.sh:40-45`).
-3. It copies the files `uca_lst/lst_*` to `<outdir>` and checks that there are 52 (`progs/make_legacy_reference.sh:47-54`).
-4. On exit it removes the worktree and the temporary directory, also after a failure (`progs/make_legacy_reference.sh:30-36`).
+1. It adds a detached `git worktree` of commit `e698fc9` in a new temporary directory (`:27-39`).
+2. In the worktree, it compiles `progs/gen_lst.cxx` with `${CXX:-g++} -std=c++17 -O3 -fopenmp` and, if `BOOST_INC` is set, `-I"$BOOST_INC"`, and runs it (`progs/make_legacy_reference.sh:41-46`).
+3. It copies the files `uca_lst/lst_*` to `<outdir>` and checks that there are 52 (`progs/make_legacy_reference.sh:48-55`).
+4. On exit it removes the worktree and the temporary directory, also after a failure (`progs/make_legacy_reference.sh:31-37`).
 
-The script stops with code 2 for a wrong number of arguments (`progs/make_legacy_reference.sh:16-19`). It stops with code 1 if `<outdir>` is a non-empty directory (`progs/make_legacy_reference.sh:21-24`) or if the number of copied files is not 52 (`progs/make_legacy_reference.sh:51-54`). The script runs under `set -euo pipefail` (`progs/make_legacy_reference.sh:14`). Any other command that fails, such as `git worktree add`, the compilation or the run of the legacy program, stops the script with the exit code of that command (general knowledge). `CXX` must support OpenMP (code comment: `progs/make_legacy_reference.sh:9`). The legacy code includes `boost/format.hpp` (`include/LoadCore.hxx:8`).
+The script stops with code 2 for a wrong number of arguments (`progs/make_legacy_reference.sh:17-20`). It stops with code 1 if `<outdir>` is a non-empty directory (`progs/make_legacy_reference.sh:22-25`) or if the number of copied files is not 52 (`progs/make_legacy_reference.sh:52-55`). The script runs under `set -euo pipefail` (`progs/make_legacy_reference.sh:15`). Any other command that fails, such as `git worktree add`, the compilation or the run of the legacy program, stops the script with the exit code of that command (general knowledge). `CXX` must support OpenMP (code comment: `progs/make_legacy_reference.sh:9`). `BOOST_INC` is needed when the compiler does not find the boost headers on its default include path (code comment: `progs/make_legacy_reference.sh:10-11`). The legacy code includes `boost/format.hpp` (Section 2.5).
 
 On the machine of Section 0.4, the run without `BOOST_INC` stopped at `fatal error: boost/format.hpp: No such file or directory` and ended with code 1 (output of `bash progs/make_legacy_reference.sh <outdir>`). With `BOOST_INC` set to the directory that contains `boost/`, it printed `copied 52 files to <outdir>` and ended with code 0. The 52 files were identical to those of `uca_lst/` (output of `diff -rq uca_lst <outdir>`).
 
@@ -898,44 +931,45 @@ Procedure:
 1. Run `BOOST_INC=<dir> bash progs/make_legacy_reference.sh <outdir>`, with `<outdir>` absent or empty.
 2. Run `./test_general --legacy-dir <outdir>`.
 
-`against_legacy_files` reads each legacy file with `LoopList::load_binary` and compares it with `build_looplist` for the same row and spins (`progs/test_general.cxx:741-768`). The comparison requires the same set of index tuples, and coefficients that differ by at most $10^{-12}$ in absolute value (`:731-739`, `:436-447`). It requires 52 compared files (`:767`). The legacy file names are `lst_<stem>.<d1><d2>`, with one digit per source hadron: $\alpha'$ for a baryon, $k'$ for a vector meson and `5` for a pseudoscalar meson (`progs/test_general.cxx:721-729`, `:743-756`).
+`against_legacy_files` reads each legacy file with `LoopList::load_binary` and compares it with `build_looplist` for the same row and spins (`progs/test_general.cxx:730-757`). The comparison requires the same set of index tuples, and coefficients that differ by at most $10^{-12}$ in absolute value (`:720-728`, `:425-436`). It requires 52 compared files (`:756`). The legacy file names are `lst_<stem>.<d1><d2>`, with one digit per source hadron: $\alpha'$ for a baryon, $k'$ for a vector meson and `5` for a pseudoscalar meson (`progs/test_general.cxx:710-718`, `:732-745`).
 
 ### 8.5 Lists shipped with hadron_force
 
-The directory `loop.lst.BM/loop.2b_______.lst` of hadron_force holds lists in the format of Section 7.3. `against_hadron_force_files` reads two of its channel directories with `load_hal` and compares them with `build_looplist`, with the tolerance $10^{-12}$ on each coefficient (`progs/test_general.cxx:770-787`):
+The directory `loop.lst.BM` of hadron_force contains the directory `loop.2b_______.lst`. That directory holds lists in the format of Section 7.3. `against_hadron_force_files` reads two of its channel directories with `load_hal` and compares them with `build_looplist`, with the tolerance $10^{-12}$ on each coefficient (`progs/test_general.cxx:760-777`). In this section, `<dir>` is the path of the directory `loop.lst.BM`. The test builds the path of each file with `list_path`, with `<dir>` in place of `<opath>` (`progs/test_general.cxx:763`). The directories below `<dir>/loop.2b_______.lst` are:
 
 | hadron_force directory | Files | Compared with |
 |---|---|---|
 | `loop.ProtDM____ProtDM.lst/spinor_rela/perm_full` | `loop_lst.0`, `loop_lst.1` | row `ProtDM____ProtDM` |
 | `loop.JpsiJpsi_JpsiJpsi.lst/spinor_rela/perm_full` | `loop_lst.00` to `loop_lst.22` (9 files) | row `JpsiJpsi_JpsiJpsi` (rho rho) |
 
-The `ProtDM____ProtDM` directory of hadron_force has only these two files (output of `ls`). Run the test with `./test_general --hf-dir <dir>`, where `<dir>` is the path of `loop.lst.BM/loop.2b_______.lst`.
+The `ProtDM____ProtDM` directory of hadron_force has only these two files (output of `ls`). Run the test with `./test_general --hf-dir <dir>`. With the path of `loop.lst.BM/loop.2b_______.lst` in place of `<dir>`, the test printed `FAIL against_hadron_force_files (11 checks failed)` (output of `./test_general --hf-dir loop.lst.BM/loop.2b_______.lst`). Each of the 11 lines `missing: <path>` had `loop.2b_______.lst` twice in the path (output of `./test_general --hf-dir loop.lst.BM/loop.2b_______.lst`).
 
 The test does not compare the directory `loop.NeutDbarZ____ProtDM.lst` of hadron_force. Its two files and the generated files have 924 elements each, but the index tuples and coefficients differ (script outside the repository: it read both files of each pair in the format of Section 7.3 and compared the elements). The hadron_force manual states that `loop.NeutDbarZ____ProtDM.lst` is not a correct loop list. It gives as the source a communication from the researcher who requested that manual (the hadron_force manual, Sec. 4.7 and Sec. 7.7). The hadron_force manual names $C^{nD}_{\alpha'}$ the coefficient of formula (49) of a note attached to the wiki of hadron_force. It reports that $C^{nD}_{\alpha'}$ has 924 non-zero elements, and that 342 of its index tuples occur in the files of this directory. It also reports that the table of $C^{nD}_{\alpha'}$ with $\xi'_1$ and $\xi'_2$ exchanged agrees with these files in the index tuples and in the values of all 924 elements (the hadron_force manual, Sec. 7.7).
 
 ### 8.6 The constant bytes of the format test
 
-The test `hal_bytes` compares the image of a fixed list of three elements with 80 constant bytes (`progs/test_general.cxx:422-428`, `:469-475`, `:481-489`). The constant bytes agree with the output of the conversion code `progs/LoopWrapper.py` of this repository. The following command rebuilds them with that code and compares them. It needs `numpy`. The last line break of the command follows `&&`. The shell reads the two lines around it as one command. The command is run from the root of the repository after `make test_general`, because it calls `./test_general` and imports from `progs`.
+The test `hal_bytes` compares the image of a fixed list of three elements with 80 constant bytes (`progs/test_general.cxx:411-417`, `:458-464`, `:470-478`). The constant bytes agree with the output of the conversion code `progs/LoopWrapper.py`. That file is not in the repository at the described commit. It is in commit `e698fc9` of this repository. The following command copies it from that commit with `git show`, rebuilds the bytes with it and compares them. It needs `numpy`. Two lines of the command end with `&&`. The shell joins each of them with the next line. The command is run from the root of the repository after `make test_general`, because it calls `./test_general` and `git show`.
 
 ```bash
-d=$(mktemp -d) && ./test_general --write-small-list "$d" && python3 -c "
-import sys; sys.path.insert(0, 'progs'); import LoopWrapper as lw
+d=$(mktemp -d) && git show e698fc9:progs/LoopWrapper.py > "$d/LoopWrapper.py" &&
+./test_general --write-small-list "$d" && python3 -c "
+import sys; sys.path.insert(0, sys.argv[1]); import LoopWrapper as lw
 w = lw.LoopListTransformer.load_original(sys.argv[1] + '/small.bin', endian='=', validate=True)
 w.write_wrapped(sys.argv[1] + '/small.ref', coeff_dtype='>c16', validate=True)" "$d" &&
 cmp "$d/small.hal" "$d/small.ref" && echo identical
 ```
 
-`--write-small-list` writes the fixed list as `small.bin` with `LoopList::save_binary` and as `small.hal` with `save_hal` (`progs/test_general.cxx:702-706`). The command printed `identical` (output of the command above). The file `small.hal` had 80 bytes, and its bytes were those of `small_list_hal` in the test (output of `xxd`).
+`--write-small-list` writes the fixed list as `small.bin` with `LoopList::save_binary` and as `small.hal` with `save_hal` (`progs/test_general.cxx:691-695`). The command printed `identical` (output of the command above). The file `small.hal` had 80 bytes, and its bytes were those of `small_list_hal` in the test (output of `xxd`).
 
 ## Chapter 9: Extending the code
 
 ### 9.1 Where the code depends on the kind of hadron
 
-The meaning of `i_spin`, the number of its values, the source coefficient and the file-name digits are decided by four functions of `include/General/Chi.hxx`: `chi_n_spin`, `chi_nonzeros`, `chi_spin_digits` and `chi_spin_text`. Each has a `switch` over `ChiKind` with a `default` branch that throws `std::logic_error` (`include/General/Chi.hxx:33-112`). Outside these four functions, `i_spin` is only a loop counter from 0 to `chi_n_spin - 1` (`include/General/TwoHadron.hxx:58-59`, `include/General/Generate.hxx:116-118`, `:150-151`).
+The meaning of `i_spin`, the number of its values, the source coefficient and the file-name digits are decided by four functions of `include/General/Chi.hxx`: `chi_n_spin`, `chi_nonzeros`, `chi_spin_digits` and `chi_spin_text`. Each has a `switch` over `ChiKind` with a `default` branch that throws `std::logic_error` (`include/General/Chi.hxx:33-112`). Outside these four functions, `i_spin` is only a loop counter from 0 to `chi_n_spin - 1` (`include/General/TwoHadron.hxx:58-59`, `include/General/Generate.hxx:119-121`, `:153-154`).
 
 `build_looplist` uses only the list of non-zero elements of each factor of $\chi$ (`include/General/BuildLoopList.hxx:41-42`). It does not use the number of elements or the matrix of the factor.
 
-One more `switch` over `ChiKind` is in the test: `legacy_digit` has no `default` branch and throws `std::invalid_argument` after the `switch` (`progs/test_general.cxx:722-729`). With `-Wall`, GCC warns about a `switch` over an enumeration that has no `default` and misses an enumerator (general knowledge).
+One more `switch` over `ChiKind` is in the test: `legacy_digit` has no `default` branch and throws `std::invalid_argument` after the `switch` (`progs/test_general.cxx:711-718`). With `-Wall`, GCC warns about a `switch` over an enumeration that has no `default` and misses an enumerator (general knowledge).
 
 ### 9.2 Spin-3/2 baryons
 
@@ -956,7 +990,7 @@ The following existing checks apply to the new kind:
 - `require_i_spin` stops with `std::out_of_range` for an `i_spin` outside `0 .. chi_n_spin - 1` (`include/General/Chi.hxx:43-49`);
 - `build_looplist` stops if an element of the new coefficient has a number of packed indices different from the number of slots (Section 6.5);
 - `generate_looplist` stops if two pairs of source spins give the same file name (Section 6.5);
-- `Hadron::validate()` checks four conditions: `abbr` has five characters, the slots match the kind, the flavors of every operator term are a rearrangement of the slots, and $n_H\ne0$ (Section 4.5). It makes no other check of $n_H$ and no check of the coefficient of a term;
+- `Hadron::validate()` checks five conditions: `abbr` has five characters, the slots match the kind, a baryon has at least one operator term, the flavors of every operator term are a rearrangement of the slots, and $n_H\ne0$ (Section 4.5). It makes no other check of $n_H$ and no check of the coefficient of a term;
 - `catalog` and `sparse_against_dense` run on every row of the table (Section 4.6). Nothing compares the values of $n_H$, the operator terms, $\kappa$ or $W$ of a new row with an independent result (Section 4.6).
 
 Facts in the external documents:
@@ -985,9 +1019,9 @@ The hadron_force directory `loop.lst.BM/loop.2b_______.lst` has lists in a form 
 
 The code has these parts that a compressed form can use:
 
-- `build_looplist` returns the full list as a `LoopList`, and `generate_looplist` sorts it and passes it to `save_hal` (`include/General/Generate.hxx:152-156`);
+- `build_looplist` returns the full list as a `LoopList`, and `generate_looplist` sorts it and passes it to `save_hal` (`include/General/Generate.hxx:155-159`);
 - `Hadron::G()` returns the elements of $G_H$, not only their number (`include/General/Hadron.hxx:53`);
-- `info.txt` has the key `list_form`, whose only value is `full` (`include/General/Generate.hxx:164`);
+- `info.txt` has the key `list_form`, whose only value is `full` (`include/General/Generate.hxx:167`);
 - the tests check the full list returned by `build_looplist` (Section 8.3).
 
 Open items:
