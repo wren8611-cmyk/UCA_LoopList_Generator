@@ -4,6 +4,10 @@ gen_lst
 loadlst
 *tar.gz
 
+# Generated list trees such as uca_lst_general/.
+# Must stay above the negations below, so that uca_lst/ and uca_lst.hal/ are re-included.
+uca_lst*
+
 # Ignore everything inside
 uca_lst/*
 uca_lst.hal/*
@@ -32,3 +36,6 @@ docs/general_looplist_manual/general_looplist_manual_tex/*.fdb_latexmk
 docs/general_looplist_manual/general_looplist_manual_tex/build_*/
 docs/general_looplist_manual/general_looplist_manual_tex/sample/*
 !docs/general_looplist_manual/general_looplist_manual_tex/sample/sample.md
+
+# Run logs
+*.log
