@@ -620,9 +620,9 @@ The symbols in the two relations are:
   \(\langle\cdots\rangle_F\) is the Wick contraction on one gauge configuration (the note, Sec.~2).
 \end{itemize}
 
-The note fixes the meson relation for \(\hat f_2\) = \code{c}. It defines the blocks of \(\bar D\) and \(\bar D^{*}\) by this relation with \(\hat f_2\) = \code{c} and the prefactor 1 (the note, Sec.~6). In the relation for two hadrons it uses a meson factor of the same form with \(\hat f_2\) = \code{c} (the note, App.~A, step 1). For a meson whose antiquark slot is not \code{cbar}, as \code{pi} and \code{rho}, the meson relation is the same form with \(\hat f_2\ne\) \code{c} {\hftagcolor (guess: neither the note nor the hadron\_force manual writes the relation for such a meson)}.
+The note fixes the meson relation only for a meson whose quark slot is \code{u} or \code{d} and whose antiquark slot is \code{cbar}. It defines the blocks of \(\bar D\) and \(\bar D^{*}\) by this relation with \(f_1\) = \code{u} or \code{d}, \(\hat f_2\) = \code{c} and the prefactor 1 (the note, Sec.~6). Its meson operators are \(\bar D^{0}\), \(D^{-}\), \(\bar D^{*0}\) and \(D^{*-}\), with these slots (the note, Sec.~3). In the relation for two hadrons it uses a meson factor of the same form for these mesons (the note, App.~A, step 1). In the catalog they are \code{Dbar0}, \code{DM}, \code{Dstarbar0} and \code{DstarM}\srcgroup{\src[include/General/HadronCatalog.hxx:24]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:24\hfhyph{}27}}. For the other mesons of the catalog, \code{pi} and \code{rho} with the antiquark slot \code{dbar} and \code{Jpsi} with the quark slot \code{c}\srcgroup{\src[include/General/HadronCatalog.hxx:28]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:28\hfhyph{}30}}, the meson relation is the same form {\hftagcolor (guess: neither the note nor the hadron\_force manual writes the relation for these mesons)}.
 
-The hadron\_force manual writes the blocks made by \code{PlusEq\_Mqbarq\_snk} and \code{PlusEq\_\cbb{}MqbarGmuMq\_\cbb{}snk} with propagators. In both, the first source index belongs to the propagator of the quark, and the second source index belongs to the complex-conjugated propagator of the antiquark line (the hadron\_force manual, Sec.~7.4). The hadron\_force manual does not write these blocks in the form of the meson relation above.
+The hadron\_force manual writes the blocks made by \code{PlusEq\_Mqbarq\_snk} and \code{PlusEq\_\cbb{}MqbarGmuMq\_\cbb{}snk} with two propagators \(S_1\) and \(S_2\), the arguments \code{SuX} and \code{SdX} of these functions. In both formulas, the first source index \(\xi'_1\) is an argument of \(S_1\), and the second source index \(\xi'_2\) enters through the complex conjugate of \(S_2\) (the hadron\_force manual, Sec.~7.4). Its table of the kinds of block gives the order of the propagator arguments for each PID, for example (u, c) for \code{PID\_Dbar}, (u, d) for \code{PID\_Pion} and (c, c) for \code{PID\_Jpsi} (the hadron\_force manual, Sec.~7.4). The flavor of \(S_1\) is then the quark slot \(f_1\) of this manual, and the flavor of \(S_2\) is the quark flavor \(\hat f_2\) {\hftagcolor (guess: the hadron\_force manual does not name the slots)}. The hadron\_force manual does not write these blocks in the form of the meson relation above.
 
 For two hadrons, the note defines the slot flavors and \(n=n_{H_1}n_{H_2}\) by the same relation for the product of the two blocks (the note, App.~A, step 1). The value of \(n_H\) is an input of the catalog (\secref{4.3}{Section~4.3}{}).
 
@@ -1097,8 +1097,14 @@ g++ -std=c++17 -O2 -Wall -Wextra -I ./include progs/test_general.cxx -o test_gen
 \item
   \code{--overwrite} allows existing output files to be replaced (\secref{7.5}{Section~7.5}{}). It may stand anywhere after \code{<opath>}\srcgroup{\src[progs/gen_lst_general.cxx:71]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:71\hfhyph{}80}}.
 \item
-  \code{K\_uca ...} selects rows by name. Without names, all rows are generated in the order of the table\srcgroup{\src[progs/gen_lst_general.cxx:82]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:82\hfhyph{}84}}. With names, the rows are generated in the order of the names\srcgroup{\src[progs/gen_lst_general.cxx:86]{:86\hfhyph{}94}}. A name given twice is generated twice. Without \code{--overwrite}, the second generation stops because the files of the first exist (\secref{6.5}{Section~6.5}{}). The run \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out4 Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_\cbb{} Jpsi\_\_\cbb{}PiP\_\_\_\cbb{}Jpsi\_\_\cbb{}PiP\_\_} printed \code{gen\_\cbb{}lst\_\cbb{}general: 1 channels succeeded,\cbb{} 1 failed} and ended with code 1 (output of that command).
+  \code{K\_uca ...} selects rows by name. Without names, all rows are generated in the order of the table\srcgroup{\src[progs/gen_lst_general.cxx:82]{progs/\cb{}gen\_\cbb{}lst\_\cbb{}general.\cbb{}cxx\cbc{}:82\hfhyph{}84}}. With names, the rows are generated in the order of the names\srcgroup{\src[progs/gen_lst_general.cxx:86]{:86\hfhyph{}94}}. A name given twice is generated twice. Without \code{--overwrite}, the second generation stops because the files of the first exist (\secref{6.5}{Section~6.5}{}). The following run printed \code{gen\_\cbb{}lst\_\cbb{}general: 1 channels succeeded,\cbb{} 1 failed} and ended with code 1 (output of the command below):
 \end{itemize}
+
+\begin{hfcode}{8.5}{11.39}{0.0}
+\begin{Verbatim}
+./gen_lst_general out4 Jpsi__PiP___Jpsi__PiP__ Jpsi__PiP___Jpsi__PiP__
+\end{Verbatim}
+\end{hfcode}
 
 Example: \code{./\cb{}gen\_\cbb{}lst\_\cbb{}general out LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ} writes the four lists and the \code{info.txt} of one channel into \code{out/\cb{}loop.\cbb{}LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ.\cbb{}lst/}.
 
@@ -1871,9 +1877,9 @@ The following existing checks apply to the new kind:
 \item
   \code{generate\_looplist} stops if two pairs of source spins give the same file name (\secref{6.5}{Section~6.5}{});
 \item
-  \code{Hadron::validate()} checks the slots, the terms and \(n_H\) (\secref{4.5}{Section~4.5}{});
+  \code{Hadron::validate()} checks four conditions: \code{abbr} has five characters, the slots match the kind, the flavors of every operator term are a rearrangement of the slots, and \(n_H\ne0\) (\secref{4.5}{Section~4.5}{}). It makes no other check of \(n_H\) and no check of the coefficient of a term;
 \item
-  \code{catalog} and \code{sparse\_\cbb{}against\_\cbb{}dense} run on every row of the table. \secref{4.6}{Section~4.6}{} states what they check, and that no test checks \(n_H\), the operator terms, \(\kappa\) or \(W\) of a new row.
+  \code{catalog} and \code{sparse\_\cbb{}against\_\cbb{}dense} run on every row of the table (\secref{4.6}{Section~4.6}{}). Nothing compares the values of \(n_H\), the operator terms, \(\kappa\) or \(W\) of a new row with an independent result (\secref{4.6}{Section~4.6}{}).
 \end{itemize}
 
 Facts in the external documents:

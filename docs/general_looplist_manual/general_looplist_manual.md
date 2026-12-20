@@ -297,9 +297,9 @@ The symbols in the two relations are:
 - For a quark flavor $r$, $r(\xi')$ is the quark field of flavor $r$ at the source, and $\bar r(\xi')$ is its conjugate field, both with the color-spin index $\xi'$ (the note, Sec. 2). $\bar f_i(\xi')$ is $\bar r(\xi')$ with $r=f_i$, and $\hat f_2(\xi')$ is $r(\xi')$ with $r=\hat f_2$.
 - $\langle\cdots\rangle_F$ is the Wick contraction on one gauge configuration (the note, Sec. 2).
 
-The note fixes the meson relation for $\hat f_2$ = `c`. It defines the blocks of $\bar D$ and $\bar D^{*}$ by this relation with $\hat f_2$ = `c` and the prefactor 1 (the note, Sec. 6). In the relation for two hadrons it uses a meson factor of the same form with $\hat f_2$ = `c` (the note, App. A, step 1). For a meson whose antiquark slot is not `cbar`, as `pi` and `rho`, the meson relation is the same form with $\hat f_2\ne$ `c` (guess: neither the note nor the hadron_force manual writes the relation for such a meson).
+The note fixes the meson relation only for a meson whose quark slot is `u` or `d` and whose antiquark slot is `cbar`. It defines the blocks of $\bar D$ and $\bar D^{*}$ by this relation with $f_1$ = `u` or `d`, $\hat f_2$ = `c` and the prefactor 1 (the note, Sec. 6). Its meson operators are $\bar D^{0}$, $D^{-}$, $\bar D^{*0}$ and $D^{*-}$, with these slots (the note, Sec. 3). In the relation for two hadrons it uses a meson factor of the same form for these mesons (the note, App. A, step 1). In the catalog they are `Dbar0`, `DM`, `Dstarbar0` and `DstarM` (`include/General/HadronCatalog.hxx:24-27`). For the other mesons of the catalog, `pi` and `rho` with the antiquark slot `dbar` and `Jpsi` with the quark slot `c` (`include/General/HadronCatalog.hxx:28-30`), the meson relation is the same form (guess: neither the note nor the hadron_force manual writes the relation for these mesons).
 
-The hadron_force manual writes the blocks made by `PlusEq_Mqbarq_snk` and `PlusEq_MqbarGmuMq_snk` with propagators. In both, the first source index belongs to the propagator of the quark, and the second source index belongs to the complex-conjugated propagator of the antiquark line (the hadron_force manual, Sec. 7.4). The hadron_force manual does not write these blocks in the form of the meson relation above.
+The hadron_force manual writes the blocks made by `PlusEq_Mqbarq_snk` and `PlusEq_MqbarGmuMq_snk` with two propagators $S_1$ and $S_2$, the arguments `SuX` and `SdX` of these functions. In both formulas, the first source index $\xi'_1$ is an argument of $S_1$, and the second source index $\xi'_2$ enters through the complex conjugate of $S_2$ (the hadron_force manual, Sec. 7.4). Its table of the kinds of block gives the order of the propagator arguments for each PID, for example (u, c) for `PID_Dbar`, (u, d) for `PID_Pion` and (c, c) for `PID_Jpsi` (the hadron_force manual, Sec. 7.4). The flavor of $S_1$ is then the quark slot $f_1$ of this manual, and the flavor of $S_2$ is the quark flavor $\hat f_2$ (guess: the hadron_force manual does not name the slots). The hadron_force manual does not write these blocks in the form of the meson relation above.
 
 For two hadrons, the note defines the slot flavors and $n=n_{H_1}n_{H_2}$ by the same relation for the product of the two blocks (the note, App. A, step 1). The value of $n_H$ is an input of the catalog (Section 4.3).
 
@@ -561,7 +561,11 @@ g++ -std=c++17 -O2 -Wall -Wextra -I ./include progs/test_general.cxx -o test_gen
 - `--list` prints one line per row of the table: $K_{\rm uca}$, the two sink hadrons, `<-`, and the two source hadrons (`progs/gen_lst_general.cxx:52-61`). No argument may follow `--list`.
 - `<opath>` is the output directory. It is created if it does not exist (`include/General/Generate.hxx:148`). The first argument must not begin with `--` unless it is `--list` (`progs/gen_lst_general.cxx:62-65`).
 - `--overwrite` allows existing output files to be replaced (Section 7.5). It may stand anywhere after `<opath>` (`progs/gen_lst_general.cxx:71-80`).
-- `K_uca ...` selects rows by name. Without names, all rows are generated in the order of the table (`progs/gen_lst_general.cxx:82-84`). With names, the rows are generated in the order of the names (`:86-94`). A name given twice is generated twice. Without `--overwrite`, the second generation stops because the files of the first exist (Section 6.5). The run `./gen_lst_general out4 Jpsi__PiP___Jpsi__PiP__ Jpsi__PiP___Jpsi__PiP__` printed `gen_lst_general: 1 channels succeeded, 1 failed` and ended with code 1 (output of that command).
+- `K_uca ...` selects rows by name. Without names, all rows are generated in the order of the table (`progs/gen_lst_general.cxx:82-84`). With names, the rows are generated in the order of the names (`:86-94`). A name given twice is generated twice. Without `--overwrite`, the second generation stops because the files of the first exist (Section 6.5). The following run printed `gen_lst_general: 1 channels succeeded, 1 failed` and ended with code 1 (output of the command below):
+
+```
+./gen_lst_general out4 Jpsi__PiP___Jpsi__PiP__ Jpsi__PiP___Jpsi__PiP__
+```
 
 Example: `./gen_lst_general out LambC_DbarZ_LambC_DbarZ` writes the four lists and the `info.txt` of one channel into `out/loop.LambC_DbarZ_LambC_DbarZ.lst/`.
 
@@ -952,8 +956,8 @@ The following existing checks apply to the new kind:
 - `require_i_spin` stops with `std::out_of_range` for an `i_spin` outside `0 .. chi_n_spin - 1` (`include/General/Chi.hxx:43-49`);
 - `build_looplist` stops if an element of the new coefficient has a number of packed indices different from the number of slots (Section 6.5);
 - `generate_looplist` stops if two pairs of source spins give the same file name (Section 6.5);
-- `Hadron::validate()` checks the slots, the terms and $n_H$ (Section 4.5);
-- `catalog` and `sparse_against_dense` run on every row of the table. Section 4.6 states what they check, and that no test checks $n_H$, the operator terms, $\kappa$ or $W$ of a new row.
+- `Hadron::validate()` checks four conditions: `abbr` has five characters, the slots match the kind, the flavors of every operator term are a rearrangement of the slots, and $n_H\ne0$ (Section 4.5). It makes no other check of $n_H$ and no check of the coefficient of a term;
+- `catalog` and `sparse_against_dense` run on every row of the table (Section 4.6). Nothing compares the values of $n_H$, the operator terms, $\kappa$ or $W$ of a new row with an independent result (Section 4.6).
 
 Facts in the external documents:
 
