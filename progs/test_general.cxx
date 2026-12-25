@@ -111,6 +111,8 @@ static void test_matching_orderings() {
     CHECK(matching_orderings({u, d, u}, {u, d}).empty());
     CHECK(matching_orderings({u, d}, {u, d, u}).empty());
     CHECK(is_antiquark(cbar) && !is_antiquark(c));
+    CHECK(is_antiquark(bbar) && !is_antiquark(b));
+    CHECK(to_string(std::vector<Flavor>{b, ubar, bbar}) == "(b, ubar, bbar)");
     CHECK(to_string(std::vector<Flavor>{u, dbar}) == "(u, dbar)");
 }
 
@@ -182,7 +184,7 @@ static void test_kappa_and_slots() {
     using namespace General;
     struct NameKappa { const char* name; double kappa; };
     const NameKappa expected[16] = {
-        { "ProtDM____ProtDM", +1 }, { "NeutDbarZ____ProtDM", -1 }, { "JpsiJpsi_JpsiJpsi", +1 }, { "Jpsi__PiP___Jpsi__PiP__", +1 },
+        { "ProtDM____ProtDM___", +1 }, { "NeutDbarZ____ProtDM", -1 }, { "JpsiJpsi_JpsiJpsi", +1 }, { "Jpsipi____Jpsipi_", +1 },
         { "Prot__Prot__Prot__Prot_", +1 }, { "Prot__Neut__Prot__Neut_", -1 },
         { "LambC_DbarZ_LambC_DbarZ", +1 }, { "LambC_DbarZ_SgCPP_DM___", +1 }, { "SgCPP_DM____LambC_DbarZ", +1 },
         { "SgCPP_DM____SgCPP_DM___", +1 }, { "SgCPP_DbarZ_SgCPP_DbarZ", +1 },
@@ -198,8 +200,9 @@ static void test_kappa_and_slots() {
 }
 static void test_uca_names() {
     using namespace General;
-    const char* expected[16] = {
-        "ProtDM____ProtDM", "NeutDbarZ____ProtDM", "JpsiJpsi_JpsiJpsi", "Jpsi__PiP___Jpsi__PiP__",
+    const char* expected[20] = {
+        "ProtEtaC_ProtEtaC", "ProtJpsi_ProtJpsi", "EtaC_____EtaC____", "Dsstar____Ds___",
+        "ProtDM____ProtDM___", "NeutDbarZ____ProtDM", "JpsiJpsi_JpsiJpsi", "Jpsipi____Jpsipi_",
         "Prot__Prot__Prot__Prot_", "Prot__Neut__Prot__Neut_",
         "LambC_DbarZ_LambC_DbarZ", "LambC_DbarZ_SgCPP_DM___", "SgCPP_DM____LambC_DbarZ", "SgCPP_DM____SgCPP_DM___", "SgCPP_DbarZ_SgCPP_DbarZ",
         "LambC_DstbZ_LambC_DstbZ", "LambC_DstbZ_SgCPP_DstM_", "SgCPP_DstM__LambC_DstbZ", "SgCPP_DstM__SgCPP_DstM_", "SgCPP_DstbZ_SgCPP_DstbZ" };
@@ -289,15 +292,32 @@ static void test_perms_hidden_charm() {
                    { {P("12345"), +1}, {P("32145"), -1}, {P("12435"), -1}, {P("32415"), +1}, {P("42135"), +1}, {P("42315"), -1} }, 1e-12));
 }
 
-// Builds the list of the row of channels whose uca_name() is name.
-static General::BuildResult build_row(const char* name, int i_spin1, int i_spin2) {
-    const General::Channel& ch = channel_named(name);
+static General::BuildResult build_channel(const General::Channel& ch, int i_spin1, int i_spin2) {
     const std::vector<Permutation> perms = General::make_perms(General::make_W(ch.sink(), ch.source()), ch.sink());
     return General::build_looplist(perms, ch.source(), i_spin1, i_spin2);
 }
+// Builds the list of the row of channels whose uca_name() is name.
+static General::BuildResult build_row(const char* name, int i_spin1, int i_spin2) {
+    return build_channel(channel_named(name), i_spin1, i_spin2);
+}
+
+// Slots: order of the propagator arguments of diag_snk_<hadron>_sub in Had_snk.Mps.C and Had_snk.Mvec.C of hadron_force.
+static void test_bottom_catalog() {
+    using namespace General;
+    struct Expected { const Hadron& hadron; const char* abbr; ChiKind chi; std::vector<Flavor> slots; };
+    const Expected expected[6] = {
+        { EtaB,    "EtaB_", ChiKind::meson_g5, {b, bbar} }, { Upsilon, "Upsil", ChiKind::meson_gk, {b, bbar} },
+        { BP,      "BP___", ChiKind::meson_g5, {u, bbar} }, { BZ,      "BZ___", ChiKind::meson_g5, {d, bbar} },
+        { BstarP,  "BstP_", ChiKind::meson_gk, {u, bbar} }, { BstarZ,  "BstZ_", ChiKind::meson_gk, {d, bbar} } };
+    for (const Expected& row : expected) {
+        CHECK(!throws<std::invalid_argument>([&] { row.hadron.validate(); }));
+        CHECK(row.hadron.abbr() == row.abbr && row.hadron.chi() == row.chi && row.hadron.slots() == row.slots);
+        CHECK(row.hadron.n() == 1.0 && row.hadron.size_G() == 1);
+    }
+}
 
 static void test_element_counts() {
-    for (const char* name : { "ProtDM____ProtDM", "NeutDbarZ____ProtDM" })
+    for (const char* name : { "ProtDM____ProtDM___", "NeutDbarZ____ProtDM" })
         for (int i_spin1 = 0; i_spin1 < 4; ++i_spin1) CHECK(build_row(name, i_spin1, 0).list.size() == 924);
     for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1)
         for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2) {
@@ -305,7 +325,7 @@ static void test_element_counts() {
             const std::size_t expected = i_spin1 == i_spin2 ? 264 : (off_01 ? 120 : 480);
             CHECK(build_row("JpsiJpsi_JpsiJpsi", i_spin1, i_spin2).list.size() == expected);
         }
-    for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1) CHECK(build_row("Jpsi__PiP___Jpsi__PiP__", i_spin1, 0).list.size() == 144);
+    for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1) CHECK(build_row("Jpsipi____Jpsipi_", i_spin1, 0).list.size() == 144);
     for (int i_spin1 = 0; i_spin1 < 4; ++i_spin1)
         for (int i_spin2 = 0; i_spin2 < 4; ++i_spin2)
             CHECK(build_row("Prot__Prot__Prot__Prot_", i_spin1, i_spin2).list.size() == (i_spin1 == i_spin2 ? 0u : 11088u));
@@ -327,7 +347,7 @@ static void test_element_counts() {
 }
 
 static void test_build_stats() {
-    const auto pd = build_row("ProtDM____ProtDM", 0, 0);
+    const auto pd = build_row("ProtDM____ProtDM___", 0, 0);
     CHECK(pd.list.size() == 924 && pd.stats.n_dropped == 42);
     CHECK(pd.stats.min_abs_kept.has_value() && *pd.stats.min_abs_kept == 1.0);
     CHECK(pd.stats.max_abs_dropped.has_value() && *pd.stats.max_abs_dropped < General::eps_coef);
@@ -335,7 +355,7 @@ static void test_build_stats() {
     CHECK(pp.list.size() == 0 && pp.stats.n_dropped == 7758);
     CHECK(!pp.stats.min_abs_kept.has_value());
     CHECK(pp.list.nq() == 6 && pp.list.nc() == 3 && pp.list.nd() == 4);
-    const auto jp = build_row("Jpsi__PiP___Jpsi__PiP__", 0, 0);
+    const auto jp = build_row("Jpsipi____Jpsipi_", 0, 0);
     CHECK(jp.list.size() == 144 && jp.stats.n_dropped == 0 && !jp.stats.max_abs_dropped.has_value());
 }
 
@@ -434,6 +454,55 @@ static bool same_list(const LoopList& a, const LoopList& b, double tol) {
     }
     return true;
 }
+// The bottom channels of NBS_*.C of hadron_force that Channel can express, with their perm_tab (0-based there) and
+// the K_uca of their rfile_uca. The row of channels with that name must give the list of the bottom channel.
+static void test_bottom_channels() {
+    using namespace General;
+    using PermMap = std::map<std::vector<int>, double>;
+    const PermMap one  = { {P("1234"), +1} };
+    const PermMap mm   = { {P("1234"), +1}, {P("3214"), -1}, {P("1432"), -1}, {P("3412"), +1} };
+    const PermMap p_bb = { {P("12345"), +1}, {P("32145"), -1} };
+    const PermMap p_p  = { {P("12345"), +1}, {P("32145"), -1}, {P("14325"), -1}, {P("34125"), +1} };
+    const PermMap n_p  = { {P("21435"), -1}, {P("23415"), +1}, {P("41235"), +1}, {P("43215"), -1} };
+    struct Expected { Channel channel; const PermMap& perms; const char* name; };
+    const std::vector<Expected> expected = {
+        { { { Proton,  EtaB    }, { Proton,  EtaB    } }, p_bb, "ProtEtaC_ProtEtaC" },
+        { { { Proton,  BZ      }, { Proton,  BZ      } }, p_p,  "ProtDM____ProtDM___" },
+        { { { Neutron, BP      }, { Proton,  BZ      } }, n_p,  "NeutDbarZ____ProtDM" },
+        { { { Proton,  Upsilon }, { Proton,  Upsilon } }, p_bb, "ProtJpsi_ProtJpsi" },
+        { { { Proton,  BstarZ  }, { Proton,  BstarZ  } }, p_p,  "ProtDstarM____ProtDstarM___" },
+        { { { Neutron, BstarP  }, { Proton,  BstarZ  } }, n_p,  "NeutDstarbarZ____ProtDstarM" },
+        { { { Proton,  BZ      }, { Proton,  BstarZ  } }, p_p,  "ProtDstarM____ProtDstarM___" },
+        { { { Neutron, BP      }, { Proton,  BstarZ  } }, n_p,  "NeutDstarbarZ____ProtDstarM" },
+        { { { Proton,  BstarZ  }, { Proton,  BZ      } }, p_p,  "ProtDM____ProtDM___" },
+        { { { Neutron, BstarP  }, { Proton,  BZ      } }, n_p,  "NeutDbarZ____ProtDM" },
+        { { { EtaB,    EtaB    }, { EtaB,    EtaB    } }, mm,   "EtaC_____EtaC____" },
+        { { { BP,      BP      }, { BP,      BP      } }, mm,   "EtaC_____EtaC____" },
+        { { { Upsilon, Upsilon }, { Upsilon, Upsilon } }, mm,   "JpsiJpsi_JpsiJpsi" },
+        { { { BstarP,  BstarP  }, { BstarP,  BstarP  } }, mm,   "JpsiJpsi_JpsiJpsi" },
+        { { { Upsilon, pi      }, { Upsilon, pi      } }, one,  "Jpsipi____Jpsipi_" },
+        { { { BstarP,  BP      }, { BstarP,  BP      } }, mm,   "Dsstar____Ds___" },
+        { { { Upsilon, Upsilon }, { EtaB,    EtaB    } }, mm,   "EtaC_____EtaC____" },
+        { { { BstarP,  BstarP  }, { BP,      BP      } }, mm,   "EtaC_____EtaC____" },
+        { { { EtaB,    EtaB    }, { Upsilon, Upsilon } }, mm,   "JpsiJpsi_JpsiJpsi" },
+        { { { BP,      BP      }, { BstarP,  BstarP  } }, mm,   "JpsiJpsi_JpsiJpsi" } };
+    CHECK(expected.size() == 20);
+    for (const Expected& row : expected) {
+        const TwoHadronSource& source = row.channel.source();
+        const TwoHadronSource& source_row = channel_named(row.name).source();
+        bool same = same_map(perms_map(row.channel.sink(), source), row.perms, 1e-12) &&
+                    source.n_spin1() == source_row.n_spin1() && source.n_spin2() == source_row.n_spin2();
+        for (int i_spin1 = 0; same && i_spin1 < source.n_spin1(); ++i_spin1)
+            for (int i_spin2 = 0; same && i_spin2 < source.n_spin2(); ++i_spin2) {
+                const LoopList list = build_channel(row.channel, i_spin1, i_spin2).list;
+                same = list.size() > 0 && spin_str(source, i_spin1, i_spin2) == spin_str(source_row, i_spin1, i_spin2) &&
+                       same_list(list, build_row(row.name, i_spin1, i_spin2).list, 0.0);
+            }
+        CHECK(same);
+        if (!same) std::cout << "  mismatch: " << row.channel.uca_name() << " vs row " << row.name << "\n";
+    }
+}
+
 // Creates a new directory with a unique name under the system temporary directory.
 static std::filesystem::path make_temp_dir() {
     std::random_device rd;
@@ -491,7 +560,7 @@ static void test_hal_roundtrip() {
         for (std::size_t k_elem = 0; k_elem < small.size(); ++k_elem)
             CHECK(small_back.idx(k_elem) == small.idx(k_elem) && small_back.value(k_elem) == small.value(k_elem));
 
-    LoopList built = build_row("Jpsi__PiP___Jpsi__PiP__", 0, 0).list;
+    LoopList built = build_row("Jpsipi____Jpsipi_", 0, 0).list;
     built.sort_by_idx_reverse_lex();
     const std::string path_built = (dir / "built.hal").string();
     General::save_hal(built, path_built);
@@ -574,7 +643,7 @@ static void test_spin_str_and_paths() {
     CHECK(spin_str(TwoHadronSource(Jpsi, pi), 1, 0) == "1");
     CHECK(spin_str(TwoHadronSource(pi, pi), 0, 0) == "0");
     CHECK(spin_str(TwoHadronSource(LambdaC, Dstarbar0), 3, 1) == "31");
-    CHECK(list_path("out", channel_named("ProtDM____ProtDM"), 2, 0) =="out/loop.2b_______.lst/loop.ProtDM____ProtDM.lst/spinor_rela/perm_full/loop_lst.2");
+    CHECK(list_path("out", channel_named("ProtDM____ProtDM___"), 2, 0) =="out/loop.2b_______.lst/loop.ProtDM____ProtDM___.lst/spinor_rela/perm_full/loop_lst.2");
 }
 
 static void test_generate_channel() {
@@ -583,7 +652,7 @@ static void test_generate_channel() {
     const std::string opath = guard.dir.string();
     std::ostringstream log;
 
-    const Channel& jpsi_pi = channel_named("Jpsi__PiP___Jpsi__PiP__");
+    const Channel& jpsi_pi = channel_named("Jpsipi____Jpsipi_");
     const ChannelReport report = generate_looplist(jpsi_pi, opath, GenerateOptions{}, log);
     CHECK(report.files.size() == 3);
     if (report.files.size() == 3)
@@ -591,7 +660,7 @@ static void test_generate_channel() {
             CHECK(ends_with(report.files[i_spin1].path, "loop_lst." + std::to_string(i_spin1)));
             const LoopList back = load_hal(report.files[i_spin1].path);
             CHECK(back.size() == 144);
-            CHECK(same_list(back, build_row("Jpsi__PiP___Jpsi__PiP__", i_spin1, 0).list, 0.0));
+            CHECK(same_list(back, build_row("Jpsipi____Jpsipi_", i_spin1, 0).list, 0.0));
         }
 
     const std::string path_info = channel_dir(opath, jpsi_pi) + "/info.txt";
@@ -599,7 +668,7 @@ static void test_generate_channel() {
     const std::vector<unsigned char> info_bytes = read_file(path_info);
     const std::string info(info_bytes.begin(), info_bytes.end());
     CHECK(has_line_starting(info, "list_form = full"));
-    CHECK(has_line_starting(info, "uca_name = Jpsi__PiP___Jpsi__PiP__"));
+    CHECK(has_line_starting(info, "uca_name = Jpsipi____Jpsipi_"));
     CHECK(has_line_starting(info, "kappa = "));
 
     const Channel& proton_proton = channel_named("Prot__Prot__Prot__Prot_");
@@ -613,7 +682,7 @@ static void test_generate_no_overwrite() {
     const std::string opath = guard.dir.string();
     std::ostringstream log;
 
-    const Channel& jpsi_pi = channel_named("Jpsi__PiP___Jpsi__PiP__");
+    const Channel& jpsi_pi = channel_named("Jpsipi____Jpsipi_");
     generate_looplist(jpsi_pi, opath, GenerateOptions{}, log);
     const std::string path0 = list_path(opath, jpsi_pi, 0, 0);
     const std::vector<unsigned char> bytes0 = read_file(path0);
@@ -645,7 +714,7 @@ static void test_generate_overwrite_failure() {
     const std::string opath = guard.dir.string();
     std::ostringstream log;
 
-    const Channel& jpsi_pi = channel_named("Jpsi__PiP___Jpsi__PiP__");
+    const Channel& jpsi_pi = channel_named("Jpsipi____Jpsipi_");
     generate_looplist(jpsi_pi, opath, GenerateOptions{}, log);
     const std::string path1 = list_path(opath, jpsi_pi, 1, 0);
     std::filesystem::remove(path1);
@@ -733,7 +802,7 @@ static void test_against_legacy_files() {
         "lst_ProtonDM_ProtonDM", "lst_NeutronDbar0_ProtonDM", "lst_rhorho_rhorho",
         "lst_Jpsipi_Jpsipi", "lst_ProtonProton__ProtonProton_", "lst_ProtonNeutron_ProtonNeutron" };
     const char* names[6] = {
-        "ProtDM____ProtDM", "NeutDbarZ____ProtDM", "JpsiJpsi_JpsiJpsi", "Jpsi__PiP___Jpsi__PiP__",
+        "ProtDM____ProtDM___", "NeutDbarZ____ProtDM", "JpsiJpsi_JpsiJpsi", "Jpsipi____Jpsipi_",
         "Prot__Prot__Prot__Prot_", "Prot__Neut__Prot__Neut_" };
     std::size_t n_compared = 0;
     for (std::size_t i_row = 0; i_row < 6; ++i_row) {
@@ -756,11 +825,12 @@ static void test_against_legacy_files() {
     CHECK(n_compared == 52);
 }
 
-// hf_dir takes the place of opath in list_path. The test requires the shipped files to have the names that spin_str gives.
+// dir is the K_uca of the shipped directory, name that of the row. The test requires the shipped files to have the names that spin_str gives.
 static void test_against_hadron_force_files() {
     using namespace General;
-    const auto compare_hal = [](const char* name, int i_spin1, int i_spin2) {
-        const std::string path = list_path(*hf_dir, channel_named(name), i_spin1, i_spin2);
+    const auto compare_hal = [](const char* dir, const char* name, int i_spin1, int i_spin2) {
+        const std::string path = *hf_dir + "/" + two_hadron_dir_name + "/loop." + dir + ".lst/spinor_rela/perm_full/loop_lst." +
+                                 spin_str(channel_named(name).source(), i_spin1, i_spin2);
         const bool exists = std::filesystem::exists(path);
         CHECK(exists);
         if (!exists) {
@@ -770,10 +840,57 @@ static void test_against_hadron_force_files() {
         check_against_reference(path, General::load_hal(path), name, i_spin1, i_spin2);
     };
     for (int i_spin1 = 0; i_spin1 < 2; ++i_spin1)
-        compare_hal("ProtDM____ProtDM", i_spin1, 0);
+        compare_hal("ProtDM____ProtDM", "ProtDM____ProtDM___", i_spin1, 0);
     for (int i_spin1 = 0; i_spin1 < 3; ++i_spin1)
         for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2)
-            compare_hal("JpsiJpsi_JpsiJpsi", i_spin1, i_spin2);
+            compare_hal("JpsiJpsi_JpsiJpsi", "JpsiJpsi_JpsiJpsi", i_spin1, i_spin2);
+}
+
+// (1 / |G_H1||G_H2|) * sum over g in G_H1 x G_H2 of sgn(g) * list(xi[g[0]], xi[g[1]], ...).
+// ProtEtaC_ProtEtaC and ProtJpsi_ProtJpsi of hadron_force hold one element of each pair related by g, with twice the
+// coefficient; this gives the same contraction only because the proton block changes sign under g.
+static LoopList antisymmetrized(const LoopList& list, const General::TwoHadronSink& sink) {
+    const std::vector<std::vector<int>> G1 = sink.h1().G(), G2 = sink.h2().G();
+    const int n_slot1 = static_cast<int>(sink.h1().slots().size());
+    const double norm = 1.0 / static_cast<double>(G1.size() * G2.size());
+    std::map<std::vector<int>, std::complex<double>> sum;
+    for (std::size_t k_elem = 0; k_elem < list.size(); ++k_elem) {
+        const std::vector<int> xi = list.idx(k_elem);
+        for (const std::vector<int>& g1 : G1)
+            for (const std::vector<int>& g2 : G2) {
+                std::vector<int> work_xi;
+                for (const int slot : g1) work_xi.push_back(xi.at(slot));
+                for (const int slot : g2) work_xi.push_back(xi.at(n_slot1 + slot));
+                sum[work_xi] += norm * General::sign_of(g1) * General::sign_of(g2) * list.value(k_elem);
+            }
+    }
+    LoopList out(list.nq(), list.nc(), list.nd());
+    for (const auto& idx_value : sum)
+        if (std::abs(idx_value.second) >= General::eps_coef) out.push_back(idx_value.first, idx_value.second);
+    return out;
+}
+
+static void test_bottom_against_hadron_force_files() {
+    using namespace General;
+    struct NameSpins { const char* name; int n_spin1; int n_spin2; };
+    const NameSpins rows[4] = {
+        { "ProtEtaC_ProtEtaC", 2, 1 },      // files for two of the four spinors
+        { "ProtJpsi_ProtJpsi", 4, 3 },
+        { "EtaC_____EtaC____", 1, 1 },
+        { "Dsstar____Ds___",   3, 1 } };
+    for (const NameSpins& row : rows)
+        for (int i_spin1 = 0; i_spin1 < row.n_spin1; ++i_spin1)
+            for (int i_spin2 = 0; i_spin2 < row.n_spin2; ++i_spin2) {
+                const Channel& ch = channel_named(row.name);
+                const std::string path = list_path(*hf_dir, ch, i_spin1, i_spin2);
+                const bool exists = std::filesystem::exists(path);
+                CHECK(exists);
+                if (!exists) {
+                    std::cout << "  missing: " << path << "\n";
+                    continue;
+                }
+                check_against_reference(path, antisymmetrized(load_hal(path), ch.sink()), row.name, i_spin1, i_spin2);
+            }
 }
 
 int main(int argc, char** argv) {
@@ -807,6 +924,8 @@ int main(int argc, char** argv) {
     run("hadron_validate_no_terms", test_hadron_validate_no_terms);
     run("W_rows", test_W_rows);
     run("perms_hidden_charm", test_perms_hidden_charm);
+    run("bottom_catalog", test_bottom_catalog);
+    run("bottom_channels", test_bottom_channels);
     run("element_counts", test_element_counts);
     run("build_stats", test_build_stats);
     run("build_cd_length", test_build_cd_length);
@@ -824,6 +943,7 @@ int main(int argc, char** argv) {
     run("generate_invalid_hadron", test_generate_invalid_hadron);
     run_or_skip("against_legacy_files", test_against_legacy_files, legacy_dir, "--legacy-dir");
     run_or_skip("against_hadron_force_files", test_against_hadron_force_files, hf_dir, "--hf-dir");
+    run_or_skip("bottom_against_hadron_force_files", test_bottom_against_hadron_force_files, hf_dir, "--hf-dir");
 
     std::cout << "test_general: " << n_test_fail << " failed, " << n_test_pass << " passed, "
               << n_test_skip << " skipped\n";

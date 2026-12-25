@@ -11,16 +11,16 @@ namespace General {
 // Without the third entry, the directory name is built from the 5-character abbreviations.
 inline const std::vector<Channel> channels = {
     // sink                       source                      directory name read by hadron_force
-    { { Proton,   DM        }, { Proton,   DM        }, "ProtDM____ProtDM"    },
+    { { Proton,   DM        }, { Proton,   DM        }, "ProtDM____ProtDM___"    },
     { { Neutron,  Dbar0     }, { Proton,   DM        }, "NeutDbarZ____ProtDM" },
-    { { Proton,   DstarM        }, { Proton,   DstarM        }},
-    { { Neutron,  Dstarbar0     }, { Proton,   DstarM        }},
+    { { Proton,   DstarM        }, { Proton,   DstarM        }, "ProtDstarM____ProtDstarM___"},
+    { { Neutron,  Dstarbar0     }, { Proton,   DstarM        }, "NeutDstarbarZ____ProtDstarM"},
     { { Proton,   DM        }, { Proton,   DstarM        }},
     { { Neutron,  Dbar0     }, { Proton,   DstarM        }},
     { { Proton,   DstarM        }, { Proton,   DM        }},
     { { Neutron,  Dstarbar0     }, { Proton,   DM        }},
     { { rho,      rho       }, { rho,      rho       }, "JpsiJpsi_JpsiJpsi"   },
-    { { Jpsi,     pi        }, { Jpsi,     pi        } },
+    { { Jpsi,     pi        }, { Jpsi,     pi        }, "Jpsipi____Jpsipi_"   },
     { { Proton,   Proton    }, { Proton,   Proton    } },
     { { Proton,   Neutron   }, { Proton,   Neutron   } },
     { { LambdaC,  Dbar0     }, { LambdaC,  Dbar0     } },
@@ -33,6 +33,12 @@ inline const std::vector<Channel> channels = {
     { { SigmaCPP, DstarM    }, { LambdaC,  Dstarbar0 } },
     { { SigmaCPP, DstarM    }, { SigmaCPP, DstarM    } },
     { { SigmaCPP, Dstarbar0 }, { SigmaCPP, Dstarbar0 } },
+    // bottom; the other bottom channels of hadron_force read the list of a row in this table,
+    // except Bstar B and Bstar Bstar with isospin 0, which Channel cannot express.
+    { { Proton,   EtaB      }, { Proton,   EtaB      }, "ProtEtaC_ProtEtaC"   },
+    { { Proton,   Upsilon   }, { Proton,   Upsilon   }, "ProtJpsi_ProtJpsi"   },
+    { { EtaB,     EtaB      }, { EtaB,     EtaB      }, "EtaC_____EtaC____"   },
+    { { BstarP,   BP        }, { BstarP,   BP        }, "Dsstar____Ds___"     },
 };
 
 }  // namespace General
