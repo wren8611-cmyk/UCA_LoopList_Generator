@@ -1,7 +1,7 @@
 # Manual of the general loop-list generator `gen_lst_general`
 
-- Code: commit `f6d0045` of the branch `general-listgen` of this repository (2026-12-25)
-- Date of this document: 2026-12-29
+- Code: commit `f6536bf` of the branch `general-listgen` of this repository (2026-12-30)
+- Date of this document: 2026-12-30
 
 ## Contents
 
@@ -51,7 +51,7 @@ The command line selects the output directory and the rows (Section 5.2).
 
 ### 1.4 Conventions of this document
 
-The document describes the code at commit `f6d0045`. A citation such as `include/General/Chi.hxx:51-90` names lines of a file of this repository at that commit, with the path relative to the root of the repository. Statements about hadron_force refer to the code of the BM_nondiag_extension repo at commit `7e63201`.
+The document describes the code at commit `f6536bf`. A citation such as `include/General/Chi.hxx:51-90` names lines of a file of this repository at that commit, with the path relative to the root of the repository. Statements about hadron_force refer to the code of the BM_nondiag_extension repo at commit `7e63201`.
 
 ## Chapter 2: Hadrons
 
@@ -174,7 +174,7 @@ The catalog has four baryons (`include/General/HadronCatalog.hxx:17-21`). The la
 | `Proton` | `Prot_` | (u, d, u) | $+1/2$ | `{ +1.0, {u, d, u} }` | 2 | `PlusEq_Proton_snk` |
 | `Neutron` | `Neut_` | (d, u, d) | $-1/2$ | `{ -1.0, {d, u, d} }` | 2 | `PlusEq_Proton_snk` |
 | `LambdaC` | `LambC` | (c, d, u) | $+1$ | `{ +1.0/sqrt6, {c, d, u} }`, `{ +1.0/sqrt6, {u, c, d} }`, `{ -2.0/sqrt6, {d, u, c} }` | 1 | `PlusEq_Lamb_uds_snk` |
-| `SigmaCPP` | `SgCPP` | (u, c, u) | $+1/2$ | `{ +1.0, {u, c, u} }` | 2 | `PlusEq_Proton_snk` |
+| `SigmaCPP` | `SgCPP` | (u, c, u) | $-1/2$ | `{ -1.0, {u, c, u} }` | 2 | `PlusEq_Proton_snk` |
 
 For `LambdaC`, Equation (2.3.2) is
 
@@ -183,6 +183,8 @@ $$\begin{aligned}\bar H'_{\alpha'}=\frac{1}{\sqrt6}\sum_{\xi'_1,\xi'_2,\xi'_3}\c
 The three products belong to the three terms in the order of the catalog.
 
 hadron_force makes the block of the neutron with the call that makes the block of the proton, with one propagator for `u` and `d`. With the slots (d, u, d), that block is Equation (2.4.1) with the prefactor $+1/2$ and the operator of the term `{ +1.0, {d, u, d} }`. The neutron operator of the catalog has the opposite sign, so $n_H=-1/2$. This operator is equal to the operator of the term `{ +1.0, {u, d, d} }`.
+
+hadron_force makes the block of `SigmaCPP` with `PlusEq_Proton_snk` and the propagators of `u` and `c`. With the slots (u, c, u), that block is Equation (2.4.1) with the prefactor $+1/2$ and the operator of the term `{ +1.0, {u, c, u} }`. The operator of the catalog has the opposite sign, so $n_H=-1/2$. This operator is the $\Sigma^+$ operator of hadron_force, the operator of the term `{ -1.0, {u, s, u} }`, with `c` in the place of `s`.
 
 The catalog has thirteen mesons, all with $n_H=1$ and $\lvert G_H\rvert=1$ (`include/General/HadronCatalog.hxx:26-39`). hadron_force makes the block of a pseudoscalar meson with `PlusEq_Mqbarq_snk` and the block of a vector meson with `PlusEq_MqbarGmuMq_snk`. In the table, $\bar r\,\Gamma\,s$ stands for $\sum_{a}\sum_{\alpha,\beta}\bar r(a,\alpha)\,\Gamma_{\alpha\beta}\,s(a,\beta)$.
 

@@ -2,10 +2,10 @@
 \begin{itemize}
 \tightlist
 \item
-  Code: commit \code{f6d0045} of the branch \code{general-listgen} of
-  this repository (2026-12-25)
+  Code: commit \code{f6536bf} of the branch \code{general-listgen} of
+  this repository (2026-12-30)
 \item
-  Date of this document: 2026-12-29
+  Date of this document: 2026-12-30
 \end{itemize}
 \end{hftitlepage}
 
@@ -92,7 +92,7 @@ source operators and the permutation table, and written as one list file & \code
 \setcounter{section}{3}
 \section{Conventions of this document}\label{sec:1.4}
 
-The document describes the code at commit \code{f6d0045}. A citation such as \src[include/General/Chi.hxx:51]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:51\hfhyph{}90} names lines of a file of this repository at that commit, with the path relative to the root of the repository. Statements about hadron\_force refer to the code of the BM\_nondiag\_extension repo at commit \code{7e63201}.
+The document describes the code at commit \code{f6536bf}. A citation such as \src[include/General/Chi.hxx:51]{include/\cb{}General/\cb{}Chi.\cbb{}hxx\cbc{}:51\hfhyph{}90} names lines of a file of this repository at that commit, with the path relative to the root of the repository. Statements about hadron\_force refer to the code of the BM\_nondiag\_extension repo at commit \code{7e63201}.
 
 \setcounter{chapter}{1}
 \chapter{Hadrons}\label{sec:2}
@@ -329,7 +329,7 @@ The catalog has four baryons\srcgroup{\src[include/General/HadronCatalog.hxx:17]
 \code{\{ +1.0/\cb{}sqrt6,\cbb{} \{u,\cbb{} c,\cbb{} d\} \}},
 \code{\{ -2.0/\cb{}sqrt6,\cbb{} \{d,\cbb{} u,\cbb{} c\} \}} & 1 & \code{PlusEq\_\cbb{}Lamb\_\cbb{}uds\_\cbb{}snk} \\
 \hfrowrule
-\code{SigmaCPP} & \code{SgCPP} & (u, c, u) & \(+1/2\) & \code{\{ +1.0,\cbb{} \{u,\cbb{} c,\cbb{} u\} \}} & 2 & \code{PlusEq\_\cbb{}Proton\_\cbb{}snk} \\
+\code{SigmaCPP} & \code{SgCPP} & (u, c, u) & \(-1/2\) & \code{\{ -1.0,\cbb{} \{u,\cbb{} c,\cbb{} u\} \}} & 2 & \code{PlusEq\_\cbb{}Proton\_\cbb{}snk} \\
 \end{longtable}
 \end{hftable}
 
@@ -340,6 +340,8 @@ For \code{LambdaC}, \hfeqref{2.3.2}{Equation~(2.3.2)} is
 The three products belong to the three terms in the order of the catalog.
 
 hadron\_force makes the block of the neutron with the call that makes the block of the proton, with one propagator for \code{u} and \code{d}. With the slots (d, u, d), that block is \hfeqref{2.4.1}{Equation~(2.4.1)} with the prefactor \(+1/2\) and the operator of the term \code{\{ +1.0, \{d, u, d\} \}}. The neutron operator of the catalog has the opposite sign, so \(n_H=-1/2\). This operator is equal to the operator of the term \code{\{ +1.0, \{u, d, d\} \}}.
+
+hadron\_force makes the block of \code{SigmaCPP} with \code{PlusEq\_Proton\_snk} and the propagators of \code{u} and \code{c}. With the slots (u, c, u), that block is \hfeqref{2.4.1}{Equation~(2.4.1)} with the prefactor \(+1/2\) and the operator of the term \code{\{ +1.0, \{u, c, u\} \}}. The operator of the catalog has the opposite sign, so \(n_H=-1/2\). This operator is the \(\Sigma^+\) operator of hadron\_force, the operator of the term \code{\{ -1.0, \{u, s, u\} \}}, with \code{c} in the place of \code{s}.
 
 The catalog has thirteen mesons, all with \(n_H=1\) and \(\lvert G_H\rvert=1\)\srcgroup{\src[include/General/HadronCatalog.hxx:26]{include/\cb{}General/\cb{}HadronCatalog.\cbb{}hxx\cbc{}:26\hfhyph{}39}}. hadron\_force makes the block of a pseudoscalar meson with \code{PlusEq\_Mqbarq\_snk} and the block of a vector meson with \code{PlusEq\_\cbb{}MqbarGmuMq\_\cbb{}snk}. In the table, \(\bar r\,\Gamma\,s\) stands for \(\sum_{a}\sum_{\alpha,\beta}\bar r(a,\alpha)\,\Gamma_{\alpha\beta}\,s(a,\beta)\).
 
