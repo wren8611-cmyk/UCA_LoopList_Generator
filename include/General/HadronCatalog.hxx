@@ -18,7 +18,7 @@ inline const Hadron Proton   = Hadron::baryon("Proton",   "Prot_", {u, d, u}, +0
 inline const Hadron Neutron  = Hadron::baryon("Neutron",  "Neut_", {d, u, d}, -0.5, { { -1.0, {d, u, d} } });
 inline const Hadron LambdaC  = Hadron::baryon("LambdaC",  "LambC", {c, d, u}, +1.0,
                                               { { +1.0/sqrt6, {c, d, u} }, { +1.0/sqrt6, {u, c, d} }, { -2.0/sqrt6, {d, u, c} } });
-inline const Hadron SigmaCPP = Hadron::baryon("SigmaCPP", "SgCPP", {u, c, u}, +0.5, { { +1.0, {u, c, u} } });
+inline const Hadron SigmaCPP = Hadron::baryon("SigmaCPP", "SgCPP", {u, c, u}, -0.5, { { -1.0, {u, c, u} } });
 
 // Each meson entry is (name, 5-character abbreviation, slot flavors (f_1, f_2) = (quark, antiquark), n),
 // where f_2 is the antiquark of the quark flavor fhat_2. n is the prefactor of the sink block:

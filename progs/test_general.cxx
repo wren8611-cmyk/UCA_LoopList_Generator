@@ -167,7 +167,7 @@ static void test_catalog() {
     CHECK(Neutron.n() == -0.5 && Neutron.terms().size() == 1 && Neutron.terms()[0].coef_ == -1.0);
     CHECK(Neutron.slots() == std::vector<Flavor>({d, u, d}));
     CHECK(LambdaC.n() == 1.0 && LambdaC.size_G() == 1 && LambdaC.terms().size() == 3);
-    CHECK(SigmaCPP.n() == 0.5 && SigmaCPP.size_G() == 2);
+    CHECK(SigmaCPP.n() == -0.5 && SigmaCPP.size_G() == 2);
     CHECK(DM.chi() == ChiKind::meson_g5 && DstarM.chi() == ChiKind::meson_gk && DM.size_G() == 1);
     CHECK(DM.terms().size() == 1 && DM.terms()[0].coef_ == 1.0 && DM.terms()[0].flavors_ == std::vector<Flavor>({d, cbar}));
     for (const Channel& ch : channels) ch.validate();     // must not throw
@@ -186,10 +186,10 @@ static void test_kappa_and_slots() {
     const NameKappa expected[16] = {
         { "ProtDM____ProtDM___", +1 }, { "NeutDbarZ____ProtDM", -1 }, { "JpsiJpsi_JpsiJpsi", +1 }, { "Jpsipi____Jpsipi_", +1 },
         { "Prot__Prot__Prot__Prot_", +1 }, { "Prot__Neut__Prot__Neut_", -1 },
-        { "LambC_DbarZ_LambC_DbarZ", +1 }, { "LambC_DbarZ_SgCPP_DM___", +1 }, { "SgCPP_DM____LambC_DbarZ", +1 },
-        { "SgCPP_DM____SgCPP_DM___", +1 }, { "SgCPP_DbarZ_SgCPP_DbarZ", +1 },
-        { "LambC_DstbZ_LambC_DstbZ", +1 }, { "LambC_DstbZ_SgCPP_DstM_", +1 }, { "SgCPP_DstM__LambC_DstbZ", +1 },
-        { "SgCPP_DstM__SgCPP_DstM_", +1 }, { "SgCPP_DstbZ_SgCPP_DstbZ", +1 } };
+        { "LambC_DbarZ_LambC_DbarZ", +1 }, { "LambC_DbarZ_SgCPP_DM___", +1 }, { "SgCPP_DM____LambC_DbarZ", -1 },
+        { "SgCPP_DM____SgCPP_DM___", -1 }, { "SgCPP_DbarZ_SgCPP_DbarZ", -1 },
+        { "LambC_DstbZ_LambC_DstbZ", +1 }, { "LambC_DstbZ_SgCPP_DstM_", +1 }, { "SgCPP_DstM__LambC_DstbZ", -1 },
+        { "SgCPP_DstM__SgCPP_DstM_", -1 }, { "SgCPP_DstbZ_SgCPP_DstbZ", -1 } };
     for (const NameKappa& row : expected) CHECK(near(channel_named(row.name).sink().kappa(), row.kappa, 1e-15));
     CHECK(TwoHadronSink(LambdaC, Dbar0).slots() == std::vector<Flavor>({c, d, u, u, cbar}));
     const auto terms = TwoHadronSource(LambdaC, Dbar0).terms();
@@ -266,10 +266,10 @@ static void test_W_rows() {
     const double a = 1.0 / std::sqrt(6.0);
     const WTensor W_LcD0_LcD0 = make_W({LambdaC, Dbar0}, {LambdaC, Dbar0});
     check_W_rows(W_LcD0_LcD0, { {P("12345"), +a}, {P("31245"), +a}, {P("23145"), -2 * a} });
-    check_W_rows(make_W({LambdaC, Dbar0}, {SigmaCPP, DM}), { {P("31425"), -1} });
+    check_W_rows(make_W({LambdaC, Dbar0}, {SigmaCPP, DM}), { {P("31425"), +1} });
     check_W_rows(make_W({SigmaCPP, DM}, {LambdaC, Dbar0}), { {P("24135"), -a}, {P("12435"), -a}, {P("41235"), +2 * a} });
-    check_W_rows(make_W({SigmaCPP, DM}, {SigmaCPP, DM}), { {P("12345"), +1} });
-    check_W_rows(make_W({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}), { {P("12345"), +1} });
+    check_W_rows(make_W({SigmaCPP, DM}, {SigmaCPP, DM}), { {P("12345"), -1} });
+    check_W_rows(make_W({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}), { {P("12345"), -1} });
     CHECK(to_string(W_LcD0_LcD0) == "+0.4082*{12345} +0.4082*{31245} -0.8165*{23145}");
 }
 
@@ -283,9 +283,9 @@ static void test_perms_hidden_charm() {
     CHECK(same_map(perms_map({LambdaC, Dbar0}, {LambdaC, Dbar0}),
                    { {P("12345"), +a}, {P("12435"), -a}, {P("31245"), +a}, {P("41235"), -a}, {P("23145"), -2 * a}, {P("24135"), +2 * a} }, 1e-12));
     CHECK(same_map(perms_map({LambdaC, Dbar0}, {SigmaCPP, DM}),
-                   { {P("31425"), -1}, {P("41325"), +1} }, 1e-12));
+                   { {P("31425"), +1}, {P("41325"), -1} }, 1e-12));
     CHECK(same_map(perms_map({SigmaCPP, DM}, {LambdaC, Dbar0}),
-                   { {P("24135"), -a}, {P("24315"), +a}, {P("12435"), -a}, {P("32415"), +a}, {P("41235"), +2 * a}, {P("43215"), -2 * a} }, 1e-12));
+                   { {P("24135"), +a}, {P("24315"), -a}, {P("12435"), +a}, {P("32415"), -a}, {P("41235"), -2 * a}, {P("43215"), +2 * a} }, 1e-12));
     CHECK(same_map(perms_map({SigmaCPP, DM}, {SigmaCPP, DM}),
                    { {P("12345"), +1}, {P("32145"), -1} }, 1e-12));
     CHECK(same_map(perms_map({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}),
