@@ -1,11 +1,13 @@
 -- hf_filter.lua : pandoc Lua filter (md -> LaTeX with semantic macros) for general_looplist_manual.md
 --   (copy of hadron_force_manual_tex/hf_filter.lua; changed: provenance path resolution, appendix-B rules removed,
---    language-dependent forms switched to English: headings, references, marks, contents heading)
+--    language-dependent forms switched to English: headings, references, marks, contents heading;
+--    equation numbers and references to equations added)
 --   inline code            -> \code{...}
 --   `path:line` (provenance) -> \src[link]{...};  parentheses of the form "(`a`, `:12`)" -> \srcgroup{...}
 --   "Section 7.3" / "Chapter 11" / "Appendix A" -> \secref{7.3}{Section~7.3}{}
+--   "Equation (3.3.2)"     -> \hfeqref{3.3.2}{Equation~(3.3.2)}
 --   "(guess)" and the other entries of TAGS -> \hftag{guess}
---   $$...$$                -> \hfdisplay{...}
+--   $$... \tag{3.3.2}$$    -> \hfdisplay[3.3.2]{...};  $$...$$ without \tag{digits and periods} at its end -> \hfdisplay{...}
 --   table / code block / header -> raw LaTeX (longtable, hfcode, \chapter ... with fixed numbers)
 -- Lua's %a %d %s %w follow the C ctype and depend on the locale (in the macOS UTF-8 locale
 --   %s matches 0xA0 and breaks the last byte of Japanese characters). This filter does not use them.
@@ -441,7 +443,12 @@ local function inl_fn(inls)
       -- inside tables, insert break points regardless of length (model spec 4.8)
       out:insert(raw('\\code{' .. esc_code(el.text, in_table or dispwidth(el.text) >= 20) .. '}')); i = i + 1
     elseif el.t == 'Math' and el.mathtype == 'DisplayMath' then
-      out:insert(raw('\\hfdisplay{' .. el.text .. '}')); i = i + 1
+      -- a \tag of any other form stays in the formula; check_fidelity.py (9) stops the build for it.
+      -- The text before \tag is kept as it is: removing a space after "\" or a newline after a % comment changes the formula
+      local body, num = el.text:match('^(.-)\\tag{([0-9][0-9%.]*)}[ \t\n\v\f\r]*$')
+      if num then out:insert(raw('\\hfdisplay[' .. num .. ']{' .. body .. '}'))
+      else out:insert(raw('\\hfdisplay{' .. el.text .. '}')) end
+      i = i + 1
     elseif el.t == 'Str' then
       if el.text ~= '' then split_tags(el.text, out) end
       i = i + 1
@@ -457,12 +464,13 @@ local function inl_fn(inls)
   end
   out = merged
 
-  -- references "Section N.M", "Chapter N", "Appendix X" (MD_CONVENTIONS.md): a Str ending in the word (the
+  -- references "Section N.M", "Chapter N", "Appendix X", "Equation (S.k)" (MD_CONVENTIONS.md): a Str ending in the word (the
   -- character before the word, if any, is not a letter), a Space, and a Str starting with the number. Section and
   -- Chapter take digits and dots (trailing dots go back to the text); Appendix takes one capital letter. The
   -- character after the number must not be a letter or digit, and after an appendix letter not "." plus a digit.
-  -- Appendix references are not linked inside headings. check_fidelity.py (7) counts the same forms in the md.
-  local REFWORDS = { 'Section', 'Chapter', 'Appendix' }
+  -- Equation takes digits and dots in ASCII parentheses; anything may follow the closing parenthesis.
+  -- Appendix references are not linked inside headings. check_fidelity.py (7) and (10) count the same forms in the md.
+  local REFWORDS = { 'Section', 'Chapter', 'Appendix', 'Equation' }
   local o2, k = pandoc.List(), 1
   while k <= #out do
     local a, b, c = out[k], out[k + 1], out[k + 2]
@@ -477,6 +485,8 @@ local function inl_fn(inls)
               num, rest = c.text:match('^([A-Z])(.*)$')
               if num and (rest:match('^[A-Za-z0-9]') or rest:match('^%.[0-9]')) then num = nil end
             end
+          elseif w == 'Equation' then
+            num, rest = c.text:match('^%(([0-9][0-9%.]*)%)(.*)$')
           else
             num, rest = c.text:match('^([0-9][0-9%.]*)(.*)$')
             if num then
@@ -487,7 +497,8 @@ local function inl_fn(inls)
           end
           if num then
             if pre ~= '' then o2:insert(pandoc.Str(pre)) end
-            o2:insert(raw('\\secref{' .. num .. '}{' .. w .. '~' .. num .. '}{}'))
+            if w == 'Equation' then o2:insert(raw('\\hfeqref{' .. num .. '}{' .. w .. '~(' .. num .. ')}'))
+            else o2:insert(raw('\\secref{' .. num .. '}{' .. w .. '~' .. num .. '}{}')) end
             if rest ~= '' then out[k + 2] = pandoc.Str(rest); k = k + 2 else k = k + 3 end
             done = true
           end

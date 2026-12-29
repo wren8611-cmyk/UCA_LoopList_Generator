@@ -10,7 +10,8 @@ md side: pandoc JSON AST (no filter), Str + spaces.
 tex side: own scanner over the tex string (see TEX_* tables below).
 Exit code: 0 if no residual difference, 1 otherwise, 2 on scanner problems.
 (copy of hadron_force_manual_tex/tools/check_latin.py; changed: pandoc taken from PATH, English contents
-heading and heading numbers in rules a and b, rule descriptions name functions instead of line numbers)
+heading and heading numbers in rules a and b, rule descriptions name functions instead of line numbers,
+equation number of \\hfdisplay and references \\hfeqref)
 """
 import sys, re, json, subprocess, collections, bisect, difflib
 
@@ -140,15 +141,17 @@ TEX_NOOP = {'cb', 'cbb', 'cbc', 'tightlist', 'item', 'toprule', 'midrule', 'bott
             'endfoot', 'endlastfoot', 'tableofcontents', 'appendix', 'raggedright',
             'arraybackslash', 'selectfont', 'LTright', 'hftagcolor', 'centering', 'noindent', 'par', 'newpage', 'clearpage'}
 # argument specs: T = text, N = non-text (label, length, counter, ...), O = optional [..] non-text,
-# S = optional star, R = restored code (\srcnb), D = bookmark string (rule d), L = secref label (rule c)
+# S = optional star, R = restored code (\srcnb), D = bookmark string (rule d), L = secref / hfeqref label (rule c)
 TEX_ARGS = {'chapter': 'ST', 'section': 'ST', 'subsection': 'ST', 'subsubsection': 'ST',
             'label': 'N', 'setcounter': 'NN', 'hfth': 'T', 'textbf': 'T', 'emph': 'T', 'textit': 'T',
             'fontsize': 'NN', 'setlength': 'NN', 'Needspace': 'SN',
-            'texorpdfstring': 'TD', 'hfbookmark': 'ND', 'secref': 'LTT', 'srcnb': 'OR'}
+            'texorpdfstring': 'TD', 'hfbookmark': 'ND', 'secref': 'LTT', 'hfeqref': 'LT',
+            'srcnb': 'OR'}
 TEX_ENV_ARGS = {'hftable': 'N', 'longtable': 'N', 'hftitlepage': 'T', 'itemize': '', 'enumerate': '',
                 'hflandscape': ''}
-# macros removed with their argument as inline code / math (counted as instances)
-TEX_CODE = {'code': 'C', 'src': 'OC', 'hfdisplay': 'C'}
+# macros removed with their argument as inline code / math (counted as instances).
+# The optional argument of \hfdisplay is the number of \tag{..}, which is part of the math on the md side
+TEX_CODE = {'code': 'C', 'src': 'OC', 'hfdisplay': 'OC'}
 
 
 class TexScanner:
@@ -343,6 +346,12 @@ class TexScanner:
             self.run(x, y, tag)
             self.emit(')', j - 1, 'g_group')
             return j
+        if name == 'footnote':            # Markdown footnote (pandoc Note): text, separated from the words around it
+            x, y, j = self.read_arg(i)
+            self.emit(SEP, start, tag)
+            self.run(x, y, tag)
+            self.emit(SEP, j - 1, tag)
+            return j
         if name == 'hftag':
             x, y, j = self.read_arg(i)
             self.emit('(', start, 'g_tag')
@@ -392,7 +401,7 @@ def tex_stream(tex_path, raw_md=()):
 RULES = [
     ('a', 'md', "md '## Contents' header and following bullet list not output (hf_filter.lua drop_md_toc)"),
     ('b', 'md', 'header numbers stripped from header text (hf_filter.lua strip_number)'),
-    ('c', 'tex', '\\secref first argument = label, not text (hf_filter.lua inl_fn, references)'),
+    ('c', 'tex', '\\secref, \\hfeqref first argument = label, not text (hf_filter.lua inl_fn, references)'),
     ('d', 'tex', 'bookmark strings: \\texorpdfstring arg 2, \\hfbookmark arg 2 (hf_filter.lua render_header)'),
     ('e', 'tex', 'longtable header row repeated between \\endfirsthead and \\endhead (hf_filter.lua render_table)'),
     ('g_group', 'tex', 'parentheses of \\srcgroup/\\srcgroupinline/\\hfcodesrc restored (hf_filter.lua inl_fn; sty \\srcgroupinline)'),

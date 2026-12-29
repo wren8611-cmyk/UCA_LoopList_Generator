@@ -1,5 +1,6 @@
 % hfmanual.sty -- style of the TeX version of the manual of the general loop-list generator. All of the look is decided here.
-%   (copy of hadron_force_manual_tex/hfmanual.sty; comments translated, no code changed)
+%   (copy of hadron_force_manual_tex/hfmanual.sty; comments translated; changed: \hfdisplay takes an equation number,
+%    \hfeqref added)
 %   \usepackage{hfmanual}          variant A: provenance set small in the running text
 %   \usepackage[margin]{hfmanual}  variant B: parenthesized provenance in the margin
 %   \usepackage[footnote]{hfmanual} variant C: parenthesized provenance in footnotes
@@ -223,25 +224,55 @@
     \def\@makecol{\ifvoid\footins\else\hf@fnbalance\fi\hf@latex@makecol}}
 \fi
 
-% ---- kind-of-statement marks, section references ----
+% ---- kind-of-statement marks, section and equation references ----
 \NewDocumentCommand\hftag{m}{\leavevmode{\sffamily\fontsize{0.86\dimexpr\f@size pt\relax}{\f@baselineskip}\selectfont\color{hftag}(#1)}}
 % marks whose parentheses continue with a sentence: the filter wraps the whole parenthesized text in {\hftagcolor ...}
 % (footnotes \srcgroup inside are moved outside the wrapper)
 \newcommand\hftagcolor{\color{hftag}}
 \NewDocumentCommand\secref{m m m}{\leavevmode
   \ifcsname r@sec:#1\endcsname\hyperref[sec:#1]{\color{hfaccent}#2#3}\else{\color{hfaccent}#2#3}\fi}
+% \hfeqref{3.3.2}{Equation~(3.3.2)}: the label eq:3.3.2 is written by \hfdisplay[3.3.2]{...}
+\NewDocumentCommand\hfeqref{m m}{\leavevmode
+  \ifcsname r@eq:#1\endcsname\hyperref[eq:#1]{\color{hfaccent}#2}\else{\color{hfaccent}#2}\fi}
 
 % ---- display math: shrink what exceeds the line width, and count it ----
+% \hfdisplay{formula} or \hfdisplay[3.3.2]{formula} (with the number (3.3.2) at the right end of the line)
 \newcount\hfwidemath
-\NewDocumentCommand\hfdisplay{m}{%
-  \setbox\z@\hbox{$\displaystyle #1$}%
+\NewDocumentCommand\hfdisplay{o m}{%
+  \IfValueTF{#1}{\hf@numdisplay{#1}{#2}}{%
+  \setbox\z@\hbox{$\displaystyle #2$}%
   \ifdim\wd\z@>\linewidth
     \global\advance\hfwidemath\@ne
     \typeout{HFWIDE: display math \the\wd\z@\space > linewidth \the\linewidth}%
-    \[\resizebox{\linewidth}{!}{$\displaystyle #1$}\]%
+    \[\resizebox{\linewidth}{!}{$\displaystyle #2$}\]%
   \else
-    \[#1\]%
-  \fi\ignorespaces}
+    \[#2\]%
+  \fi}\ignorespaces}
+% numbered display math. \tagform@ is what amsmath's \tag uses to print the number.
+% The formula is centred on the line. If less than 1em would remain between it and the number, it is moved to the left until 1em
+% remains (the glue on its left shrinks). If it does not fit even at the left end, it is shrunk; the number never is.
+% \abovedisplayskip or \abovedisplayshortskip is chosen by TeX from the width of the display. The box given to \[...\] therefore has
+% the width of the formula, and the line of width \linewidth sticks out of it equally on both sides.
+\newbox\hf@eqbox     % formula
+\newbox\hf@eqnobox   % 1em of space and the number
+\newbox\hf@eqanchor  % label and link target of \hfeqref
+\newcommand\hf@numdisplay[2]{%
+  \setbox\hf@eqnobox\hbox{\hskip1em\relax\tagform@{#1}}%
+  \setbox\hf@eqbox\hbox{$\displaystyle #2$}%
+  \ifdim\dimexpr\wd\hf@eqbox+\wd\hf@eqnobox\relax>\linewidth
+    \global\advance\hfwidemath\@ne
+    \typeout{HFWIDE: display math (#1) \the\wd\hf@eqbox\space + \the\wd\hf@eqnobox\space > linewidth \the\linewidth}%
+    \setbox\hf@eqbox\hbox{\resizebox{\dimexpr\linewidth-\wd\hf@eqnobox\relax}{!}{$\displaystyle #2$}}%
+  \fi
+  % label and link target of \hfeqref, at the left end of the line and at the height of the top of the formula.
+  % The box is made outside \[...\], where amsmath redefines \label
+  \setbox\hf@eqanchor\hbox{\raise\ht\hf@eqbox\hbox{\def\@currentlabel{#1}\def\@currentHref{hfeq.#1}\label{eq:#1}%
+      \hyper@anchorstart{hfeq.#1}\hyper@anchorend}}%
+  \wd\hf@eqanchor\z@ \ht\hf@eqanchor\z@ \dp\hf@eqanchor\z@
+  \[\hbox to\wd\hf@eqbox{\hss
+    \hbox to\linewidth{\box\hf@eqanchor\hskip\wd\hf@eqnobox\@plus1fil\@minus1fil
+      \box\hf@eqbox\hfil\box\hf@eqnobox}%
+    \hss}\]}
 \AtEndDocument{\typeout{HFWIDE: total shrunk display math = \the\hfwidemath}}
 
 % ---- code block ----

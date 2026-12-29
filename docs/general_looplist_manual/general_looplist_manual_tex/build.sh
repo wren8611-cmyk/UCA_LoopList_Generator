@@ -3,7 +3,7 @@
 #   Without an argument, ../general_looplist_manual.md is used. May be run from any directory.
 # Converts the md to body.tex, runs the checks, and builds general_looplist_manual.pdf.
 # Steps (each stops the build on failure):
-#   1. check_md_footnotes.py: the md must not contain Markdown footnotes (MD_CONVENTIONS.md).
+#   1. check_md_footnotes.py: no Markdown footnote of the md may contain a citation (MD_CONVENTIONS.md).
 #   2. check_md_rawhtml.py: no part of the md may be read as raw HTML (it would be dropped).
 #   3. pandoc + hf_filter.lua: md -> body.tex.
 #   4. check_fidelity.py: compare inline code, code blocks, math, citations, references and marks of the md and body.tex.

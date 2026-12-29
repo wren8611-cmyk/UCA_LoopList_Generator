@@ -2,7 +2,7 @@
 
 Manual language: English.
 
-This sheet is for the author of `../general_looplist_manual.md`. If the md follows these rules, the conversion by `build.sh` drops no text and no structure. The conversion rules are in `hf_filter.lua`, a copy of the filter of the TeX version of the hadron_force manual. The copy differs in three points: the resolution of citation paths, the removal of the appendix-B rules, and the English forms of headings, references and marks. `sample/sample.md` is a sample that uses every construct once.
+This sheet is for the author of `../general_looplist_manual.md`. If the md follows these rules, the conversion by `build.sh` drops no text and no structure. The conversion rules are in `hf_filter.lua`, a copy of the filter of the TeX version of the hadron_force manual. The copy differs in four points: the resolution of citation paths, the removal of the appendix-B rules, the English forms of headings, references and marks, and the equation numbers with the references to them. `sample/sample.md` is a sample that uses every construct once, except the equation reference.
 
 ## 1. Building
 
@@ -13,10 +13,10 @@ bash docs/general_looplist_manual/general_looplist_manual_tex/build.sh docs/gene
 
 The second command builds the sample. Its products go to `sample/` (`sample/body.tex`, `sample/sample.pdf`); the products of the manual are not touched. `build.sh` runs seven steps. Each step stops the build when it fails.
 
-1. `check_md_footnotes.py` checks that the md has no Markdown footnotes (section 6).
+1. `check_md_footnotes.py` checks that no Markdown footnote of the md contains a citation (section 6).
 2. `check_md_rawhtml.py` checks that no part of the md is read as HTML (section 7).
 3. pandoc and `hf_filter.lua` convert the md to `body.tex`.
-4. `check_fidelity.py` compares inline code, code blocks, math, citations, references and marks of the md and `body.tex`.
+4. `check_fidelity.py` compares inline code, code blocks, math, citations, references and marks of the md and `body.tex`. It also checks the equation numbers of the md (section 6).
 5. `check_cite_lines.py` checks that every line number of every resolved citation exists in the file that the filter resolved it to (section 4).
 6. `check_latin.py` compares the words and punctuation of the prose of the md and `body.tex`.
 7. `latexmk -lualatex` makes `general_looplist_manual.pdf`.
@@ -123,16 +123,20 @@ The model manual (section 0.3 of the hadron_force manual) marks where a statemen
 | code block | fenced by ```` ``` ```` | box with a light background; content unchanged. Box-drawing characters (`├─` etc.) count as one column |
 | table | pipe table | 9pt, horizontal rules only. The filter sets the column widths. The header row repeats on each page |
 | inline math | `$\chi_{a}(x)$` | cannot break across lines |
-| display math | `$$C(t)=\sum_{\vec x}...$$` as its own paragraph | shrunk if wider than the line |
-| reference | `Section 1.2`, `Chapter 3`, `Section 0.1.1`, `Appendix A` | coloured link |
+| display math | `$$C(t)=\sum_{\vec x}... \tag{3.3.2}$$` as its own paragraph | the number (3.3.2) is at the right end of the line. If the formula, 1em of space and the number are together wider than the line, the formula is shrunk |
+| reference | `Section 1.2`, `Chapter 3`, `Section 0.1.1`, `Appendix A`, `Equation (3.3.2)` | coloured link |
 | bullet list | `- item`, nested by two spaces | compact |
 | numbered list | `1. step` | only the `1.` form makes a list |
 | bold | `**text**` | at most one per section (writing rule) |
 
+- Every display math has a number S.k, written `\tag{S.k}` at the end of the formula, right before the closing `$$` (spaces between them are allowed). In a formula with `aligned`, the `\tag` comes after `\end{aligned}`. The number contains only digits and `.`, e.g. `\tag{3.3.2}` or `\tag{4.7.10}`. S is the number of the `###` heading above the formula, also under a `####` heading. k counts the display math of that section from 1.
+- `check_fidelity.py` stops the build and prints the md line in these four cases. (9): a display math does not have exactly one `\tag{S.k}` at its end. (9b): S is not the number of the `###` heading above it, or there is no numbered `###` heading above it. (9c): the k of a section are not 1, 2, 3, ... in this order. (10): a reference `Equation (S.k)` names a number that no `\tag` has.
+- The numbers in the md are printed as they are. After a display math is inserted, removed or moved, renumber by hand the later `\tag` of the section and every `Equation (S.k)` that refers to them. A reference that was not renumbered and now names another existing formula is not detected.
 - A reference is the word `Section`, `Chapter` or `Appendix`, one ASCII space, and the number, on the same line. Ranges and lists repeat the word: `Section 1.1 and Section 1.2`. `Sections 1.1-1.2` and `section 1.2` stay plain text.
+- A reference to a display math is the word `Equation`, one ASCII space, and the number in ASCII parentheses, on the same line. The link goes to the line of the formula. Lists repeat the word: `Equation (3.3.3) and Equation (3.3.4)`. Punctuation or `)` may follow directly: `(Equation (3.3.2)).` `Equations (3.3.3)` and `equation (3.3.3)` stay plain text. `Equation (N)` is always read as a reference to a `\tag` of this manual: with a number that no `\tag` has, as for a formula of another document, the build stops at (10).
 - References to other documents are written `Sec. N.M` and `App. X`, e.g. `the note, Sec. 7.2` and `the hadron_force manual, App. A`. They stay plain text (no colour, no link). The space after `Sec.` or `App.` is set as an inter-word space with no line break.
-- If no heading carries the referenced number, the reference is coloured but has no link.
-- Do not use Markdown footnotes (`[^1]`, `^[...]`). Footnotes are made only from citation parentheses. If the md has a Markdown footnote, `build.sh` prints its md lines and stops.
+- If no heading carries the number of a `Section`, `Chapter` or `Appendix` reference, the reference is coloured but has no link.
+- A Markdown footnote (`[^id]` with the definition `[^id]: text`, or `^[text]`) is set as a footnote, in the same numbering as the footnotes made from citation parentheses. It must not contain a citation, in parentheses or not. Citation parentheses inside a footnote would become a footnote inside a footnote and lose their text. If a Markdown footnote contains a citation, `build.sh` prints the md lines with footnote syntax and stops.
 - Table width: a table of 8 or more columns is set on a landscape page. A table of 7 or fewer columns is also set landscape when the sum over columns of the widest unbreakable word exceeds 440pt. A page break comes before the landscape page, so the previous page may end short.
 - The font size of a code block is min(8.5, 427/(0.5 w)) pt, where w is the number of columns of its longest line. Up to 100 columns it is 8.5pt. From 143 columns it is below 6.0pt and the block is set on a landscape page.
 - To put `|` in inline code inside a table cell, write it as is between the backquotes. `\|` prints the `\` as well.
@@ -147,13 +151,14 @@ The model manual (section 0.3 of the hadron_force manual) marks where a statemen
 | `\gamma` outside math | passed to TeX and lost from the PDF, not detected by steps 4 and 6 | `$\gamma$` |
 | inline code with spaces at its ends (`` `ln ` ``) | the end spaces disappear | a form that needs no end spaces |
 | `>` quotation | `check_latin.py` stops with `RESULT: scanner problems` | code block |
-| Markdown footnote (`[^1]`, `^[...]`) | `build.sh` stops; otherwise a footnote containing citation parentheses would lose its text without notice | a sentence in the text |
+| a citation inside a Markdown footnote (`[^id]: ...`, `^[...]`) | `build.sh` stops; otherwise citation parentheses inside the footnote would lose their text without notice | the citation in the text, the footnote without it |
 | `(:12. :13-14)` | not a citation; plain text | `` (`:12`, `:13-14`) `` |
 | `(:1, 2, :3)` without backquotes (`:` mixed) | not converted; stderr shows a `mixed` line | `` (`:1, 2, :3`) `` |
 | `Section1.2`, or `Section` and `1.2` on two lines | no link | `Section 1.2` on one line |
+| `Equation(3.3.2)`, `Equation 3.3.2`, `Eq. (3.3.2)`, the second number of `Equation (3.3.3), (3.3.4)`, or `Equation` and `(3.3.2)` on two lines | no link, and the number is not checked | `Equation (3.3.2)` on one line, with the word before every number |
 | `a)`, `(1)` lists | plain text, not a list | `1.` |
 | long inline math | cannot break; the line overflows | display math |
-| display math wider than the line | shrunk; the log shows `HFWIDE:` | split into two lines with `aligned` |
+| display math that is, together with its number, wider than the line | shrunk; the log shows `HFWIDE:` | split into two lines with `aligned` |
 | code block wider than 100 columns | smaller font; from 143 columns landscape | shorter lines |
 | ASCII `"quoted"` | both marks print as closing quotes | `“quoted”` |
 | Greek letters (`χ`), U+2212 `−` in prose | set in the Japanese font with wide spacing | `$\chi$`, `$-1$` |
@@ -167,7 +172,8 @@ In the output of `build.sh` and in `general_looplist_manual.log`, check these li
 - `[hf_filter] provenance refs: N (linked L)`: N citations, of which L have a resolved path. L does not depend on the link mode. N - L is the number of unresolved citations.
 - `[hf_filter] HF_REPO_ROOT: ...; not linked: ...`: the unresolved citations per reason (section 4).
 - `[hf_filter] landscape range: ...`: tables and code blocks set on landscape pages.
-- `NG` lines of `check_fidelity`: mismatches. `md only` and `tex only` show the strings found on one side only.
+- `NG` lines of `check_fidelity`: mismatches. `md only` and `tex only` show the strings found on one side only. Below an `NG` line of (9), (9b), (9c) or (10), each line `md line N: ...` shows one display math or reference to correct.
 - `check_cite_lines: NG` and the lines below it: citations with line numbers beyond the end of the resolved file (section 4).
 - `RESULT:` line of `check_latin`: `no residual difference` is the pass. Otherwise `W md only` / `P md only` (and `tex only`) list the words and punctuation found on one side only, with md and tex lines.
 - `Overfull \hbox`, `HFWIDE:`, `HFFN:` in the log: overflowing lines, shrunk display math, pages whose footnotes exceed the reserved space.
+- `HFWIDE: display math (S.k) A + B > linewidth C`: the formula with the number (S.k) was shrunk. A is its width before shrinking, B the width of the number and the 1em of space before it, C the width of the line. The last `HFWIDE:` line gives the number of shrunk display math.
