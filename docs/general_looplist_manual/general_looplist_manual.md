@@ -318,18 +318,16 @@ In the rows of the exchange, the `u` field of the source `LambdaC` goes to the s
 
 ### 4.1 The form of a row
 
-A channel is one row of the vector `channels` in `include/General/Channels.hxx`. A row is `{ sink pair, source pair }` or `{ sink pair, source pair, directory name }` (`include/General/Channels.hxx:10-11`). The pairs are made of the hadron constants of Section 2.5. Two rows of the table are:
+A channel is one row of the vector `channels` in `include/General/Channels.hxx`. A row is `{ sink pair, source pair }` or `{ sink pair, source pair, directory name }`. The pairs are made of the hadron constants of Section 2.5. Two examples are:
 
 ```
 { { Proton,   DM        }, { Proton,   DM        }, "ProtDM____ProtDM___"    },
 { { LambdaC,  Dbar0     }, { SigmaCPP, DM        } },
 ```
 
-(`include/General/Channels.hxx:14`, `:27`)
+The name $K_{\rm uca}$ of a row is returned by `Channel::uca_name()`. It is the third entry if there is one, and otherwise the four names `abbr` of $H_1$, $H_2$, $H'_1$ and $H'_2$ joined with `_` (`include/General/TwoHadron.hxx:75-78`). The second example has the name `LambC_DbarZ_SgCPP_DM___`. The name selects the row on the command line (Section 5.2), and the lists are written into the directory `loop.<K_uca>.lst`.
 
-The name $K_{\rm uca}$ of a row is returned by `Channel::uca_name()`. It is the third entry if there is one, and otherwise the four names `abbr` of $H_1$, $H_2$, $H'_1$ and $H'_2$ joined with `_` (`include/General/TwoHadron.hxx:75-78`). The second row above has the name `LambC_DbarZ_SgCPP_DM___`. The name selects the row on the command line (Section 5.2), and the lists are written into the directory `loop.<K_uca>.lst`.
-
-The third entry is the directory name that hadron_force reads (`include/General/Channels.hxx:13`). hadron_force uses the list of one name for several channels, so the hadrons in a name can differ from the hadrons of the row (Section 4.3). For example, the row with rho rho at the sink and at the source has the name `JpsiJpsi_JpsiJpsi` (`:22`).
+The third entry is the directory name that hadron_force reads. hadron_force uses the list of one name for several channels, so the hadrons in a name can differ from the hadrons of the row (Section 4.3). For example, the row with rho rho at the sink and at the source has the name `JpsiJpsi_JpsiJpsi`.
 
 A row must satisfy these conditions:
 
@@ -339,36 +337,17 @@ A row must satisfy these conditions:
 
 ### 4.2 The rows
 
-The table has 26 rows (`include/General/Channels.hxx:12-42`). The column “Files” is the number of pairs of source spins, `n_spin1 * n_spin2` (`include/General/TwoHadron.hxx:58-59`). One list file is written for each pair, 208 files in total.
+`./gen_lst_general --list` prints the rows of the table in their order, each with $K_{\rm uca}$, the sink pair and the source pair (Section 5.2).
 
-| $K_{\rm uca}$ | Sink | Source | Files |
-|---|---|---|---|
-| `ProtDM____ProtDM___` | Proton DM | Proton DM | 4 |
-| `NeutDbarZ____ProtDM` | Neutron Dbar0 | Proton DM | 4 |
-| `ProtDstarM____ProtDstarM___` | Proton DstarM | Proton DstarM | 12 |
-| `NeutDstarbarZ____ProtDstarM` | Neutron Dstarbar0 | Proton DstarM | 12 |
-| `Prot__DM____Prot__DstM_` | Proton DM | Proton DstarM | 12 |
-| `Neut__DbarZ_Prot__DstM_` | Neutron Dbar0 | Proton DstarM | 12 |
-| `Prot__DstM__Prot__DM___` | Proton DstarM | Proton DM | 4 |
-| `Neut__DstbZ_Prot__DM___` | Neutron Dstarbar0 | Proton DM | 4 |
-| `JpsiJpsi_JpsiJpsi` | rho rho | rho rho | 9 |
-| `Jpsipi____Jpsipi_` | Jpsi pi | Jpsi pi | 3 |
-| `Prot__Prot__Prot__Prot_` | Proton Proton | Proton Proton | 16 |
-| `Prot__Neut__Prot__Neut_` | Proton Neutron | Proton Neutron | 16 |
-| `LambC_DbarZ_LambC_DbarZ` | LambdaC Dbar0 | LambdaC Dbar0 | 4 |
-| `LambC_DbarZ_SgCPP_DM___` | LambdaC Dbar0 | SigmaCPP DM | 4 |
-| `SgCPP_DM____LambC_DbarZ` | SigmaCPP DM | LambdaC Dbar0 | 4 |
-| `SgCPP_DM____SgCPP_DM___` | SigmaCPP DM | SigmaCPP DM | 4 |
-| `SgCPP_DbarZ_SgCPP_DbarZ` | SigmaCPP Dbar0 | SigmaCPP Dbar0 | 4 |
-| `LambC_DstbZ_LambC_DstbZ` | LambdaC Dstarbar0 | LambdaC Dstarbar0 | 12 |
-| `LambC_DstbZ_SgCPP_DstM_` | LambdaC Dstarbar0 | SigmaCPP DstarM | 12 |
-| `SgCPP_DstM__LambC_DstbZ` | SigmaCPP DstarM | LambdaC Dstarbar0 | 12 |
-| `SgCPP_DstM__SgCPP_DstM_` | SigmaCPP DstarM | SigmaCPP DstarM | 12 |
-| `SgCPP_DstbZ_SgCPP_DstbZ` | SigmaCPP Dstarbar0 | SigmaCPP Dstarbar0 | 12 |
-| `ProtEtaC_ProtEtaC` | Proton EtaB | Proton EtaB | 4 |
-| `ProtJpsi_ProtJpsi` | Proton Upsilon | Proton Upsilon | 12 |
-| `EtaC_____EtaC____` | EtaB EtaB | EtaB EtaB | 1 |
-| `Dsstar____Ds___` | BstarP BP | BstarP BP | 3 |
+One list file is written for each pair of source spins. A row therefore has `n_spin1 * n_spin2` list files (`include/General/TwoHadron.hxx:58-59`), where each source hadron contributes the following factor.
+
+| Source hadron | Number of spins |
+|---|---|
+| baryon | 4 |
+| pseudoscalar meson | 1 |
+| vector meson | 3 |
+
+For example, a row with the source `SigmaCPP` `DstarM` has 12 list files.
 
 ### 4.3 Channels that share a list
 
@@ -398,7 +377,7 @@ The bottom channels of hadron_force read the following lists (`progs/test_genera
 | `Jpsipi____Jpsipi_` | Upsilon pi <- Upsilon pi |
 | `Dsstar____Ds___` | BstarP BP <- BstarP BP |
 
-The channels of two B mesons in this table have isospin 1. The channels $B^{*}B$ and $B^{*}B^{*}$ with isospin 0 read the lists `Dstar____D___I0` and `Dstar____Dstar_I0`. `gen_lst_general` does not produce these two lists, because their source is a linear combination of two products of hadrons (`include/General/Channels.hxx:36-37`, Section 1.3).
+The channels of two B mesons in this table have isospin 1. The channels $B^{*}B$ and $B^{*}B^{*}$ with isospin 0 read the lists `Dstar____D___I0` and `Dstar____Dstar_I0`. `gen_lst_general` does not produce these two lists, because their source is a linear combination of two products of hadrons (Section 1.3).
 
 ## Chapter 5: Usage
 
@@ -626,8 +605,8 @@ The options `--legacy-dir` and `--hf-dir` may be combined (`progs/test_general.c
 | `sign_of`, `enumerate_G`, `matching_orderings` | signs, the sizes of $G$ and orderings for fixed inputs |
 | `chi_counts`, `chi_elements`, `chi_spin_labels` | the non-zero elements of $\chi$, and the digits and texts of the source spins |
 | `catalog`, `hadron_validate`, `hadron_validate_no_terms`, `bottom_catalog` | fields of catalog entries; `validate()` for every row, and for invalid hadrons |
-| `kappa_and_slots`, `uca_names` | $\kappa$ of 16 rows; 20 names of Section 4.2, and that no name occurs twice |
-| `W_rows`, `perms_hidden_charm`, `bottom_channels` | $W$ and the permutation table of five hidden-charm rows; the permutation tables of the 20 bottom channels of Section 4.3, and their lists against those of the rows |
+| `kappa_and_slots`, `uca_names` | $\kappa$ and the names of selected rows; that no name occurs twice in the table |
+| `W_rows`, `perms_hidden_charm`, `bottom_channels` | $W$ and the permutation table of selected hidden-charm rows; the permutation tables of the bottom channels of Section 4.3, and their lists against those of the rows |
 | `element_counts`, `build_stats`, `build_cd_length` | numbers of written and dropped elements of selected lists; the check of the number of packed indices |
 | `sparse_against_dense` | the list of every row against the direct evaluation of Equation (3.4.3) at all $12^{n_q}$ values of $\xi'$; for $n_q=6$ only for two pairs of source spins |
 | `crc1`, `hal_bytes`, `hal_roundtrip`, `hal_corrupted` | checksum and byte layout; writing and reading back; rejection of damaged files |
@@ -671,6 +650,8 @@ The directory `loop.NeutDbarZ____ProtDM.lst` of `loop.lst.BM` is not compared. I
 4. Run `make general` and `make check`. The tests do not compare `slots`, `n` and `terms` with hadron_force (Section 7.2).
 
 ### 8.2 Adding a channel
+
+If the hadrons are in the catalog, `include/General/Channels.hxx` is the only file of this repository to edit.
 
 1. Check whether the channel shares the list of an existing row (Section 4.3). If hadron_force reads that list for the channel, no new row is needed.
 2. Add a row `{ { H1, H2 }, { H1p, H2p } }` to `channels` in `include/General/Channels.hxx`, with constants of the catalog. Add the third entry only if hadron_force reads a directory name that differs from the joined names `abbr` (Section 4.1).

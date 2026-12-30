@@ -561,7 +561,7 @@ In the rows of the exchange, the \code{u} field of the source \code{LambdaC} goe
 \setcounter{section}{0}
 \section{The form of a row}\label{sec:4.1}
 
-A channel is one row of the vector \code{channels} in \code{include/\cb{}General/\cb{}Channels.\cbb{}hxx}. A row is \code{\{ sink pair,\cbb{} source pair \}} or \code{\{ sink pair,\cbb{} source pair,\cbb{} directory name \}}\srcgroup{\src[include/General/Channels.hxx:10]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:10\hfhyph{}11}}. The pairs are made of the hadron constants of \secref{2.5}{Section~2.5}{}. Two rows of the table are:
+A channel is one row of the vector \code{channels} in \code{include/\cb{}General/\cb{}Channels.\cbb{}hxx}. A row is \code{\{ sink pair,\cbb{} source pair \}} or \code{\{ sink pair,\cbb{} source pair,\cbb{} directory name \}}. The pairs are made of the hadron constants of \secref{2.5}{Section~2.5}{}. Two examples are:
 
 \begin{hfcode}{8.5}{11.39}{0.0}
 \begin{Verbatim}
@@ -570,11 +570,9 @@ A channel is one row of the vector \code{channels} in \code{include/\cb{}General
 \end{Verbatim}
 \end{hfcode}
 
-\hfcodesrc{\src[include/General/Channels.hxx:14]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:14}\srcsep \src[include/General/Channels.hxx:27]{:27}}
+The name \(K_{\rm uca}\) of a row is returned by \code{Channel::uca\_name()}. It is the third entry if there is one, and otherwise the four names \code{abbr} of \(H_1\), \(H_2\), \(H'_1\) and \(H'_2\) joined with \code{\_}\srcgroup{\src[include/General/TwoHadron.hxx:75]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:75\hfhyph{}78}}. The second example has the name \code{LambC\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DM\_\_\_}. The name selects the row on the command line (\secref{5.2}{Section~5.2}{}), and the lists are written into the directory \code{loop.<K\_uca>.lst}.
 
-The name \(K_{\rm uca}\) of a row is returned by \code{Channel::uca\_name()}. It is the third entry if there is one, and otherwise the four names \code{abbr} of \(H_1\), \(H_2\), \(H'_1\) and \(H'_2\) joined with \code{\_}\srcgroup{\src[include/General/TwoHadron.hxx:75]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:75\hfhyph{}78}}. The second row above has the name \code{LambC\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DM\_\_\_}. The name selects the row on the command line (\secref{5.2}{Section~5.2}{}), and the lists are written into the directory \code{loop.<K\_uca>.lst}.
-
-The third entry is the directory name that hadron\_force reads\srcgroup{\src[include/General/Channels.hxx:13]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:13}}. hadron\_force uses the list of one name for several channels, so the hadrons in a name can differ from the hadrons of the row (\secref{4.3}{Section~4.3}{}). For example, the row with rho rho at the sink and at the source has the name \code{JpsiJpsi\_JpsiJpsi}\srcgroup{\src[include/General/Channels.hxx:22]{:22}}.
+The third entry is the directory name that hadron\_force reads. hadron\_force uses the list of one name for several channels, so the hadrons in a name can differ from the hadrons of the row (\secref{4.3}{Section~4.3}{}). For example, the row with rho rho at the sink and at the source has the name \code{JpsiJpsi\_JpsiJpsi}.
 
 A row must satisfy these conditions:
 
@@ -591,75 +589,33 @@ A row must satisfy these conditions:
 \setcounter{section}{1}
 \section{The rows}\label{sec:4.2}
 
-The table has 26 rows\srcgroup{\src[include/General/Channels.hxx:12]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:12\hfhyph{}42}}. The column ``Files'' is the number of pairs of source spins, \code{n\_spin1 * n\_spin2}\srcgroup{\src[include/General/TwoHadron.hxx:58]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:58\hfhyph{}59}}. One list file is written for each pair, 208 files in total.
+\code{./\cb{}gen\_\cbb{}lst\_\cbb{}general --list} prints the rows of the table in their order, each with \(K_{\rm uca}\), the sink pair and the source pair (\secref{5.2}{Section~5.2}{}).
+
+One list file is written for each pair of source spins. A row therefore has \code{n\_spin1 * n\_spin2} list files\srcgroup{\src[include/General/TwoHadron.hxx:58]{include/\cb{}General/\cb{}TwoHadron.\cbb{}hxx\cbc{}:58\hfhyph{}59}}, where each source hadron contributes the following factor.
 
 \begin{hftable}{0.0}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{129.3pt}>{\raggedright\arraybackslash}p{87.2pt}>{\raggedright\arraybackslash}p{87.2pt}>{\raggedright\arraybackslash}p{32.2pt}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{87.2pt}>{\raggedright\arraybackslash}p{90.7pt}@{}}
 \toprule
-\hfth{\(K_{\rm uca}\)} & \hfth{Sink} & \hfth{Source} & \hfth{Files} \\
+\hfth{Source hadron} & \hfth{Number of spins} \\
 \midrule
 \endfirsthead
 \toprule
-\hfth{\(K_{\rm uca}\)} & \hfth{Sink} & \hfth{Source} & \hfth{Files} \\
+\hfth{Source hadron} & \hfth{Number of spins} \\
 \midrule
 \endhead
 \hfrowrule
 \endfoot
 \bottomrule
 \endlastfoot
-\code{ProtDM\_\_\_\_\cbb{}ProtDM\_\_\_} & Proton DM & Proton DM & 4 \\
+baryon & 4 \\
 \hfrowrule
-\code{NeutDbarZ\_\_\_\_\cbb{}ProtDM} & Neutron Dbar0 & Proton DM & 4 \\
+pseudoscalar meson & 1 \\
 \hfrowrule
-\code{ProtDstarM\_\_\_\_\cbb{}ProtDstarM\_\_\_} & Proton DstarM & Proton DstarM & 12 \\
-\hfrowrule
-\code{NeutDstarbarZ\_\_\_\_\cbb{}ProtDstarM} & Neutron Dstarbar0 & Proton DstarM & 12 \\
-\hfrowrule
-\code{Prot\_\_\cbb{}DM\_\_\_\_\cbb{}Prot\_\_\cbb{}DstM\_} & Proton DM & Proton DstarM & 12 \\
-\hfrowrule
-\code{Neut\_\_\cbb{}DbarZ\_\cbb{}Prot\_\_\cbb{}DstM\_} & Neutron Dbar0 & Proton DstarM & 12 \\
-\hfrowrule
-\code{Prot\_\_\cbb{}DstM\_\_\cbb{}Prot\_\_\cbb{}DM\_\_\_} & Proton DstarM & Proton DM & 4 \\
-\hfrowrule
-\code{Neut\_\_\cbb{}DstbZ\_\cbb{}Prot\_\_\cbb{}DM\_\_\_} & Neutron Dstarbar0 & Proton DM & 4 \\
-\hfrowrule
-\code{JpsiJpsi\_\cbb{}JpsiJpsi} & rho rho & rho rho & 9 \\
-\hfrowrule
-\code{Jpsipi\_\_\_\_\cbb{}Jpsipi\_} & Jpsi pi & Jpsi pi & 3 \\
-\hfrowrule
-\code{Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_\_\cbb{}Prot\_} & Proton Proton & Proton Proton & 16 \\
-\hfrowrule
-\code{Prot\_\_\cbb{}Neut\_\_\cbb{}Prot\_\_\cbb{}Neut\_} & Proton Neutron & Proton Neutron & 16 \\
-\hfrowrule
-\code{LambC\_\cbb{}DbarZ\_\cbb{}LambC\_\cbb{}DbarZ} & LambdaC Dbar0 & LambdaC Dbar0 & 4 \\
-\hfrowrule
-\code{LambC\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DM\_\_\_} & LambdaC Dbar0 & SigmaCPP DM & 4 \\
-\hfrowrule
-\code{SgCPP\_\cbb{}DM\_\_\_\_\cbb{}LambC\_\cbb{}DbarZ} & SigmaCPP DM & LambdaC Dbar0 & 4 \\
-\hfrowrule
-\code{SgCPP\_\cbb{}DM\_\_\_\_\cbb{}SgCPP\_\cbb{}DM\_\_\_} & SigmaCPP DM & SigmaCPP DM & 4 \\
-\hfrowrule
-\code{SgCPP\_\cbb{}DbarZ\_\cbb{}SgCPP\_\cbb{}DbarZ} & SigmaCPP Dbar0 & SigmaCPP Dbar0 & 4 \\
-\hfrowrule
-\code{LambC\_\cbb{}DstbZ\_\cbb{}LambC\_\cbb{}DstbZ} & LambdaC Dstarbar0 & LambdaC Dstarbar0 & 12 \\
-\hfrowrule
-\code{LambC\_\cbb{}DstbZ\_\cbb{}SgCPP\_\cbb{}DstM\_} & LambdaC Dstarbar0 & SigmaCPP DstarM & 12 \\
-\hfrowrule
-\code{SgCPP\_\cbb{}DstM\_\_\cbb{}LambC\_\cbb{}DstbZ} & SigmaCPP DstarM & LambdaC Dstarbar0 & 12 \\
-\hfrowrule
-\code{SgCPP\_\cbb{}DstM\_\_\cbb{}SgCPP\_\cbb{}DstM\_} & SigmaCPP DstarM & SigmaCPP DstarM & 12 \\
-\hfrowrule
-\code{SgCPP\_\cbb{}DstbZ\_\cbb{}SgCPP\_\cbb{}DstbZ} & SigmaCPP Dstarbar0 & SigmaCPP Dstarbar0 & 12 \\
-\hfrowrule
-\code{ProtEtaC\_\cbb{}ProtEtaC} & Proton EtaB & Proton EtaB & 4 \\
-\hfrowrule
-\code{ProtJpsi\_\cbb{}ProtJpsi} & Proton Upsilon & Proton Upsilon & 12 \\
-\hfrowrule
-\code{EtaC\_\_\_\_\_\cbb{}EtaC\_\_\_\_} & EtaB EtaB & EtaB EtaB & 1 \\
-\hfrowrule
-\code{Dsstar\_\_\_\_\cbb{}Ds\_\_\_} & BstarP BP & BstarP BP & 3 \\
+vector meson & 3 \\
 \end{longtable}
 \end{hftable}
+
+For example, a row with the source \code{SigmaCPP} \code{DstarM} has 12 list files.
 
 \setcounter{section}{2}
 \section{Channels that share a list}\label{sec:4.3}
@@ -735,7 +691,7 @@ BstarP BstarP \\
 \end{longtable}
 \end{hftable}
 
-The channels of two B mesons in this table have isospin 1. The channels \(B^{*}B\) and \(B^{*}B^{*}\) with isospin 0 read the lists \code{Dstar\_\_\_\_D\_\_\_I0} and \code{Dstar\_\_\_\_Dstar\_I0}. \code{gen\_lst\_general} does not produce these two lists, because their source is a linear combination of two products of hadrons (\src[include/General/Channels.hxx:36]{include/\cb{}General/\cb{}Channels.\cbb{}hxx\cbc{}:36\hfhyph{}37}, \secref{1.3}{Section~1.3}{}).
+The channels of two B mesons in this table have isospin 1. The channels \(B^{*}B\) and \(B^{*}B^{*}\) with isospin 0 read the lists \code{Dstar\_\_\_\_D\_\_\_I0} and \code{Dstar\_\_\_\_Dstar\_I0}. \code{gen\_lst\_general} does not produce these two lists, because their source is a linear combination of two products of hadrons (\secref{1.3}{Section~1.3}{}).
 
 \setcounter{chapter}{4}
 \chapter{Usage}\label{sec:5}
@@ -1177,7 +1133,7 @@ The options \code{--legacy-dir} and \code{--hf-dir} may be combined\srcgroup{\sr
 \section{What the tests check}\label{sec:7.2}
 
 \begin{hftable}{0.0}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{179.9pt}>{\raggedright\arraybackslash}p{250.0pt}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{179.5pt}>{\raggedright\arraybackslash}p{250.4pt}@{}}
 \toprule
 \hfth{Tests} & \hfth{Content} \\
 \midrule
@@ -1202,12 +1158,12 @@ source spins \\
 \code{bottom\_\cbb{}catalog} & fields of catalog entries; \code{validate()} for every row, and for
 invalid hadrons \\
 \hfrowrule
-\code{kappa\_\cbb{}and\_\cbb{}slots}, \code{uca\_\cbb{}names} & \(\kappa\) of 16 rows; 20 names of \secref{4.2}{Section~4.2}{}, and that
-no name occurs twice \\
+\code{kappa\_\cbb{}and\_\cbb{}slots}, \code{uca\_\cbb{}names} & \(\kappa\) and the names of selected rows; that no name occurs twice in
+the table \\
 \hfrowrule
 \code{W\_\cbb{}rows}, \code{perms\_\cbb{}hidden\_\cbb{}charm},
-\code{bottom\_\cbb{}channels} & \(W\) and the permutation table of five hidden-charm rows; the
-permutation tables of the 20 bottom channels of
+\code{bottom\_\cbb{}channels} & \(W\) and the permutation table of selected hidden-charm rows; the
+permutation tables of the bottom channels of
 \secref{4.3}{Section~4.3}{}, and their lists against those of the rows \\
 \hfrowrule
 \code{element\_\cbb{}counts}, \code{build\_\cbb{}stats},
@@ -1295,6 +1251,8 @@ The directory \code{loop.\cbb{}NeutDbarZ\_\_\_\_\cbb{}ProtDM.\cbb{}lst} of \code
 
 \setcounter{section}{1}
 \section{Adding a channel}\label{sec:8.2}
+
+If the hadrons are in the catalog, \code{include/\cb{}General/\cb{}Channels.\cbb{}hxx} is the only file of this repository to edit.
 
 \begin{enumerate}
 \tightlist
