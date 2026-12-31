@@ -29,6 +29,7 @@ inline const Hadron DstarM    = Hadron::meson_vec("DstarM",    "DstM_", {d, cbar
 inline const Hadron Dstarbar0 = Hadron::meson_vec("Dstarbar0", "DstbZ", {u, cbar}, +1.0);
 inline const Hadron rho       = Hadron::meson_vec("rho",       "Rho__", {u, dbar}, +1.0);
 inline const Hadron pi        = Hadron::meson_ps ("pi",        "PiP__", {u, dbar}, +1.0);
+inline const Hadron EtaC      = Hadron::meson_ps ("EtaC",      "EtaC_", {c, cbar}, +1.0);
 inline const Hadron Jpsi      = Hadron::meson_vec("Jpsi",      "Jpsi_", {c, cbar}, +1.0);
 // BP = B^+, BZ = B^0. The name B0 is a macro of termios.h.
 inline const Hadron BP        = Hadron::meson_ps ("BP",        "BP___", {u, bbar}, +1.0);
