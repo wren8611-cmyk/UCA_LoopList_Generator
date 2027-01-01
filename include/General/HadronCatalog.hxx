@@ -7,6 +7,7 @@
 
 namespace General {
 
+inline const double sqrt3 = std::sqrt(3.0);
 inline const double sqrt6 = std::sqrt(6.0);
 
 // Each baryon entry is (name, 5-character abbreviation, slot flavors (f_1, f_2, f_3), n, operator terms).
@@ -19,6 +20,11 @@ inline const Hadron Neutron  = Hadron::baryon("Neutron",  "Neut_", {d, u, d}, -0
 inline const Hadron LambdaC  = Hadron::baryon("LambdaC",  "LambC", {c, d, u}, +1.0,
                                               { { +1.0/sqrt6, {c, d, u} }, { +1.0/sqrt6, {u, c, d} }, { -2.0/sqrt6, {d, u, c} } });
 inline const Hadron SigmaCPP = Hadron::baryon("SigmaCPP", "SgCPP", {u, c, u}, -0.5, { { -1.0, {u, c, u} } });
+
+// Baryons with a vector index k (C*gamma_k in the place of C*gamma_5); entries as above, with
+// [q_1 q_2 q_3]^k in the place of [q_1 q_2 q_3]. SigmaCSPP = Sigma_c^{*++}.
+inline const Hadron SigmaCSPP = Hadron::baryon_dec("SigmaCSPP", "ScSPP", {u, u, c}, +0.5,
+                                                   { { +1.0/sqrt3, {u, u, c} }, { +2.0/sqrt3, {u, c, u} } });
 
 // Each meson entry is (name, 5-character abbreviation, slot flavors (f_1, f_2) = (quark, antiquark), n),
 // where f_2 is the antiquark of the quark flavor fhat_2. n is the prefactor of the sink block:

@@ -62,7 +62,9 @@ inline const std::vector<Channel> channels = {
     { { SigmaCPP, DM        }, { Proton,   EtaC      } },
     { { SigmaCPP, DM        }, { Proton,   Jpsi      } },
     { { SigmaCPP, DstarM    }, { Proton,   EtaC      } },
-    { { SigmaCPP, DstarM    }, { Proton,   Jpsi      } }, // end for Pc
+    { { SigmaCPP, DstarM    }, { Proton,   Jpsi      } },
+    { { SigmaCSPP, DstarM    }, { SigmaCSPP, DstarM    } },
+    { { SigmaCSPP, Dstarbar0 }, { SigmaCSPP, Dstarbar0 } }, // end for Pc
     // bottom; the other bottom channels of hadron_force read the list of a row in this table,
     // except Bstar B and Bstar Bstar with isospin 0, which Channel cannot express.
     { { Proton,   EtaB      }, { Proton,   EtaB      }, "ProtEtaC_ProtEtaC"   },

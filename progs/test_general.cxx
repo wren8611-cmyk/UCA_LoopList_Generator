@@ -127,6 +127,8 @@ static void test_chi_counts() {
     for (int i_spin = 0; i_spin < 4; ++i_spin) CHECK(chi_nonzeros(ChiKind::baryon_Cg5, i_spin).size() == 24);
     CHECK(chi_nonzeros(ChiKind::meson_g5, 0).size() == 12);
     for (int i_spin = 0; i_spin < 3; ++i_spin) CHECK(chi_nonzeros(ChiKind::meson_gk, i_spin).size() == 12);
+    CHECK(chi_n_spin(ChiKind::baryon_Cgk) == 12);
+    for (int i_spin = 0; i_spin < 12; ++i_spin) CHECK(chi_nonzeros(ChiKind::baryon_Cgk, i_spin).size() == 24);
 }
 static void test_chi_elements() {
     using namespace General;
@@ -147,6 +149,46 @@ static void test_chi_elements() {
     const auto g3 = chi_nonzeros(ChiKind::meson_gk, 2);
     CHECK(find_cd(g3, {10, 4}) && find_cd(g3, {10, 4})->value == dcomplex(0, -1));
 }
+// Dense 4x4 matrix of an entry of Invariants::Gamma.
+static std::vector<std::vector<General::dcomplex>> dense_gamma(Invariants::Gamma gamma) {
+    const std::size_t g = static_cast<std::size_t>(gamma);
+    std::vector<std::vector<General::dcomplex>> out(General::nd, std::vector<General::dcomplex>(General::nd));
+    for (int row = 0; row < General::nd; ++row) out[row][Invariants::igm[g][row]] = Invariants::zgm[g][row];
+    return out;
+}
+// C_gamma<k> = gamma4 * gamma2 * gamma<k>
+static void test_C_gamma_k_tables() {
+    using Invariants::Gamma;
+    const auto product = [](const auto& a, const auto& b) {
+        auto out = a;
+        for (int row = 0; row < General::nd; ++row)
+            for (int col = 0; col < General::nd; ++col) {
+                out[row][col] = 0.0;
+                for (int mid = 0; mid < General::nd; ++mid) out[row][col] += a[row][mid] * b[mid][col];
+            }
+        return out;
+    };
+    const auto C = product(dense_gamma(Gamma::gamma4), dense_gamma(Gamma::gamma2));
+    CHECK(product(C, dense_gamma(Gamma::gamma5)) == dense_gamma(Gamma::C_gamma5));
+    CHECK(product(C, dense_gamma(Gamma::gamma1)) == dense_gamma(Gamma::C_gamma1));
+    CHECK(product(C, dense_gamma(Gamma::gamma2)) == dense_gamma(Gamma::C_gamma2));
+    CHECK(product(C, dense_gamma(Gamma::gamma3)) == dense_gamma(Gamma::C_gamma3));
+}
+// The elements of baryon_Cgk have the complex conjugate of C*gamma_k.
+static void test_chi_elements_baryon_Cgk() {
+    using namespace General;
+    const auto k1 = chi_nonzeros(ChiKind::baryon_Cgk, 2);        // alp=2, k=1
+    CHECK(find_cd(k1, {0, 1, 8})  && find_cd(k1, {0, 1, 8})->value  == dcomplex(0, +1));
+    CHECK(find_cd(k1, {1, 0, 8})  && find_cd(k1, {1, 0, 8})->value  == dcomplex(0, -1));
+    CHECK(find_cd(k1, {3, 4, 8})  && find_cd(k1, {3, 4, 8})->value  == dcomplex(0, -1));
+    CHECK(find_cd(k1, {0, 4, 8}) == nullptr && find_cd(k1, {0, 1, 5}) == nullptr);
+    const auto k2 = chi_nonzeros(ChiKind::baryon_Cgk, 5);        // alp=1, k=2
+    CHECK(find_cd(k2, {0, 1, 5})  && find_cd(k2, {0, 1, 5})->value  == dcomplex(+1, 0));
+    CHECK(find_cd(k2, {6, 7, 5})  && find_cd(k2, {6, 7, 5})->value  == dcomplex(-1, 0));
+    const auto k3 = chi_nonzeros(ChiKind::baryon_Cgk, 8);        // alp=0, k=3
+    CHECK(find_cd(k3, {0, 4, 2})  && find_cd(k3, {0, 4, 2})->value  == dcomplex(0, -1));
+    CHECK(find_cd(k3, {6, 10, 2}) && find_cd(k3, {6, 10, 2})->value == dcomplex(0, +1));
+}
 static void test_chi_spin_labels() {
     using namespace General;
     CHECK(chi_spin_digits(ChiKind::baryon_Cg5, 3).spinor == "3" && chi_spin_digits(ChiKind::baryon_Cg5, 3).vector == "");
@@ -155,6 +197,9 @@ static void test_chi_spin_labels() {
     CHECK(chi_spin_text(ChiKind::baryon_Cg5, 2) == "alp=2");
     CHECK(chi_spin_text(ChiKind::meson_g5, 0) == "gamma_5");
     CHECK(chi_spin_text(ChiKind::meson_gk, 0) == "gamma_1");
+    CHECK(chi_spin_digits(ChiKind::baryon_Cgk, 7).spinor == "3" && chi_spin_digits(ChiKind::baryon_Cgk, 7).vector == "2");
+    CHECK(chi_spin_text(ChiKind::baryon_Cgk, 7) == "alp=3,k=2");
+    CHECK(throws<std::out_of_range>([] { chi_nonzeros(ChiKind::baryon_Cgk, 12); }));
     CHECK(throws<std::out_of_range>([] { chi_nonzeros(ChiKind::meson_g5, 1); }));
     CHECK(throws<std::out_of_range>([] { chi_spin_digits(ChiKind::baryon_Cg5, 4); }));
     CHECK(throws<std::out_of_range>([] { chi_spin_text(ChiKind::meson_gk, -1); }));
@@ -169,6 +214,8 @@ static void test_catalog() {
     CHECK(SigmaCPP.n() == -0.5 && SigmaCPP.size_G() == 2);
     CHECK(DM.chi() == ChiKind::meson_g5 && DstarM.chi() == ChiKind::meson_gk && DM.size_G() == 1);
     CHECK(DM.terms().size() == 1 && DM.terms()[0].coef_ == 1.0 && DM.terms()[0].flavors_ == std::vector<Flavor>({d, cbar}));
+    CHECK(SigmaCSPP.n() == 0.5 && SigmaCSPP.size_G() == 2 && SigmaCSPP.abbr() == "ScSPP" && SigmaCSPP.chi() == ChiKind::baryon_Cgk);
+    CHECK(SigmaCSPP.slots() == std::vector<Flavor>({u, u, c}) && SigmaCSPP.terms().size() == 2);
     for (const Channel& ch : channels) ch.validate();     // must not throw
 }
 
@@ -182,13 +229,14 @@ static const General::Channel& channel_named(const char* name) {
 static void test_kappa_and_slots() {
     using namespace General;
     struct NameKappa { const char* name; double kappa; };
-    const NameKappa expected[16] = {
+    const NameKappa expected[18] = {
         { "ProtDM____ProtDM___", +1 }, { "NeutDbarZ____ProtDM", -1 }, { "JpsiJpsi_JpsiJpsi", +1 }, { "Jpsipi____Jpsipi_", +1 },
         { "Prot__Prot__Prot__Prot_", +1 }, { "Prot__Neut__Prot__Neut_", -1 },
         { "LambC_DbarZ_LambC_DbarZ", +1 }, { "LambC_DbarZ_SgCPP_DM___", +1 }, { "SgCPP_DM____LambC_DbarZ", -1 },
         { "SgCPP_DM____SgCPP_DM___", -1 }, { "SgCPP_DbarZ_SgCPP_DbarZ", -1 },
         { "LambC_DstbZ_LambC_DstbZ", +1 }, { "LambC_DstbZ_SgCPP_DstM_", +1 }, { "SgCPP_DstM__LambC_DstbZ", -1 },
-        { "SgCPP_DstM__SgCPP_DstM_", -1 }, { "SgCPP_DstbZ_SgCPP_DstbZ", -1 } };
+        { "SgCPP_DstM__SgCPP_DstM_", -1 }, { "SgCPP_DstbZ_SgCPP_DstbZ", -1 },
+        { "ScSPP_DstM__ScSPP_DstM_", +1 }, { "ScSPP_DstbZ_ScSPP_DstbZ", +1 } };
     for (const NameKappa& row : expected) CHECK(near(channel_named(row.name).sink().kappa(), row.kappa, 1e-15));
     CHECK(TwoHadronSink(LambdaC, Dbar0).slots() == std::vector<Flavor>({c, d, u, u, cbar}));
     const auto terms = TwoHadronSource(LambdaC, Dbar0).terms();
@@ -196,15 +244,18 @@ static void test_kappa_and_slots() {
     CHECK(near(terms[2].coef_, -2.0 / std::sqrt(6.0), 1e-15) && terms[2].flavors_ == std::vector<Flavor>({d, u, c, u, cbar}));
     CHECK(TwoHadronSource(LambdaC, Dbar0).n_spin1() == 4 && TwoHadronSource(LambdaC, Dbar0).n_spin2() == 1);
     CHECK(TwoHadronSource(Proton, DstarM).n_spin2() == 3);
+    CHECK(TwoHadronSink(SigmaCSPP, DstarM).slots() == std::vector<Flavor>({u, u, c, d, cbar}));
+    CHECK(TwoHadronSource(SigmaCSPP, DstarM).n_spin1() == 12 && TwoHadronSource(SigmaCSPP, DstarM).n_spin2() == 3);
 }
 static void test_uca_names() {
     using namespace General;
-    const char* expected[20] = {
+    const char* expected[22] = {
         "ProtEtaC_ProtEtaC", "ProtJpsi_ProtJpsi", "EtaC_____EtaC____", "Dsstar____Ds___",
         "ProtDM____ProtDM___", "NeutDbarZ____ProtDM", "JpsiJpsi_JpsiJpsi", "Jpsipi____Jpsipi_",
         "Prot__Prot__Prot__Prot_", "Prot__Neut__Prot__Neut_",
         "LambC_DbarZ_LambC_DbarZ", "LambC_DbarZ_SgCPP_DM___", "SgCPP_DM____LambC_DbarZ", "SgCPP_DM____SgCPP_DM___", "SgCPP_DbarZ_SgCPP_DbarZ",
-        "LambC_DstbZ_LambC_DstbZ", "LambC_DstbZ_SgCPP_DstM_", "SgCPP_DstM__LambC_DstbZ", "SgCPP_DstM__SgCPP_DstM_", "SgCPP_DstbZ_SgCPP_DstbZ" };
+        "LambC_DstbZ_LambC_DstbZ", "LambC_DstbZ_SgCPP_DstM_", "SgCPP_DstM__LambC_DstbZ", "SgCPP_DstM__SgCPP_DstM_", "SgCPP_DstbZ_SgCPP_DstbZ",
+        "ScSPP_DstM__ScSPP_DstM_", "ScSPP_DstbZ_ScSPP_DstbZ" };
     for (const char* name : expected)
         CHECK(std::any_of(channels.begin(), channels.end(), [name](const Channel& ch) { return ch.uca_name() == name; }));
     CHECK(duplicate_uca_names(channels).empty());
@@ -269,6 +320,9 @@ static void test_P_W() {
     check_P_W(make_P_W({SigmaCPP, DM}, {LambdaC, Dbar0}), { {P("24135"), -a}, {P("12435"), -a}, {P("41235"), +2 * a} });
     check_P_W(make_P_W({SigmaCPP, DM}, {SigmaCPP, DM}), { {P("12345"), -1} });
     check_P_W(make_P_W({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}), { {P("12345"), -1} });
+    const double b = 1.0 / std::sqrt(3.0);
+    check_P_W(make_P_W({SigmaCSPP, DstarM}, {SigmaCSPP, DstarM}), { {P("12345"), +b}, {P("13245"), -2 * b} });
+    check_P_W(make_P_W({SigmaCSPP, Dstarbar0}, {SigmaCSPP, Dstarbar0}), { {P("12345"), +b}, {P("13245"), -2 * b} });
     CHECK(to_string(pw_LcD0_LcD0) == "+0.4082*{12345} +0.4082*{31245} -0.8165*{23145}");
 }
 
@@ -298,6 +352,26 @@ static void test_P_C_hidden_charm() {
     if (pc_LcD0_LcD0.rows.size() == expected_rows.size())
         for (std::size_t i_row = 0; i_row < expected_rows.size(); ++i_row)
             CHECK(to_string(pc_LcD0_LcD0.rows[i_row]) == expected_rows[i_row]);
+}
+static void test_P_C_SigmaCS() {
+    using namespace General;
+    const double b = 1.0 / std::sqrt(3.0);
+    CHECK(same_map(P_C_map({SigmaCSPP, DstarM}, {SigmaCSPP, DstarM}),
+                   { {P("12345"), +b}, {P("21345"), -b}, {P("13245"), -2 * b}, {P("23145"), +2 * b} }, 1e-12));
+    CHECK(same_map(P_C_map({SigmaCSPP, Dstarbar0}, {SigmaCSPP, Dstarbar0}),
+                   { {P("12345"), +b}, {P("21345"), -b}, {P("13245"), -2 * b}, {P("23145"), +2 * b},
+                     {P("42315"), -b}, {P("24315"), +b}, {P("43215"), +2 * b}, {P("23415"), -2 * b},
+                     {P("14325"), -b}, {P("41325"), +b}, {P("13425"), +2 * b}, {P("43125"), -2 * b} }, 1e-12));
+
+    const TwoHadronSink sink(SigmaCSPP, Dstarbar0);
+    const P_C pc = make_P_C(make_P_W(sink, {SigmaCSPP, Dstarbar0}), sink);
+    const std::vector<std::string> expected_rows = {
+        "+0.5774*{12345}", "-0.5774*{14325}", "-0.5774*{21345}", "+0.5774*{24315}", "+0.5774*{41325}", "-0.5774*{42315}",
+        "-1.1547*{13245}", "+1.1547*{13425}", "+1.1547*{23145}", "-1.1547*{23415}", "-1.1547*{43125}", "+1.1547*{43215}" };
+    CHECK(pc.rows.size() == expected_rows.size());
+    if (pc.rows.size() == expected_rows.size())
+        for (std::size_t i_row = 0; i_row < expected_rows.size(); ++i_row)
+            CHECK(to_string(pc.rows[i_row]) == expected_rows[i_row]);
 }
 
 static General::BuildResult build_channel(const General::Channel& ch, int i_spin1, int i_spin2) {
@@ -352,6 +426,12 @@ static void test_element_counts() {
         CHECK(build_row(names_hc_ps[i_hc], 0, 0).list.size() == expected_hc[i_hc]);
         for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2) CHECK(build_row(names_hc_v[i_hc], 0, i_spin2).list.size() == expected_hc[i_hc]);
     }
+    for (int i_spin1 = 0; i_spin1 < 12; ++i_spin1)
+        for (int i_spin2 = 0; i_spin2 < 3; ++i_spin2) {
+            const bool k3 = i_spin1 / 4 == 2;
+            CHECK(build_row("ScSPP_DstM__ScSPP_DstM_", i_spin1, i_spin2).list.size() == (k3 ? 648u : 720u));
+            CHECK(build_row("ScSPP_DstbZ_ScSPP_DstbZ", i_spin1, i_spin2).list.size() == (k3 ? 1620u : 1800u));
+        }
 }
 
 static void test_build_stats() {
@@ -689,6 +769,8 @@ static void test_spin_str_and_paths() {
     CHECK(spin_str(TwoHadronSource(Jpsi, pi), 1, 0) == "1");
     CHECK(spin_str(TwoHadronSource(pi, pi), 0, 0) == "0");
     CHECK(spin_str(TwoHadronSource(LambdaC, Dstarbar0), 3, 1) == "31");
+    CHECK(spin_str(TwoHadronSource(SigmaCSPP, DstarM), 4, 2) == "022");      // alp=0, k=2; gamma_3
+    CHECK(spin_str(TwoHadronSource(SigmaCSPP, DstarM), 11, 0) == "330");     // alp=3, k=3; gamma_1
     CHECK(list_path("out", channel_named("ProtDM____ProtDM___"), 2, 0) =="out/loop.2b_______.lst/loop.ProtDM____ProtDM___.lst/spinor_rela/perm_full/loop_lst.2");
 }
 
@@ -828,6 +910,7 @@ static int legacy_digit(General::ChiKind kind, int i_spin) {
     case General::ChiKind::baryon_Cg5: return i_spin;
     case General::ChiKind::meson_gk:   return i_spin + 1;
     case General::ChiKind::meson_g5:   return 5;
+    case General::ChiKind::baryon_Cgk: break;      // no reference list has a hadron of this kind
     }
     throw std::invalid_argument("legacy_digit: unknown ChiKind " + std::to_string(static_cast<int>(kind)));
 }
@@ -962,6 +1045,8 @@ int main(int argc, char** argv) {
     run("matching_orderings", test_matching_orderings);
     run("chi_counts", test_chi_counts);
     run("chi_elements", test_chi_elements);
+    run("C_gamma_k_tables", test_C_gamma_k_tables);
+    run("chi_elements_baryon_Cgk", test_chi_elements_baryon_Cgk);
     run("chi_spin_labels", test_chi_spin_labels);
     run("catalog", test_catalog);
     run("kappa_and_slots", test_kappa_and_slots);
@@ -970,6 +1055,7 @@ int main(int argc, char** argv) {
     run("hadron_validate_no_terms", test_hadron_validate_no_terms);
     run("P_W", test_P_W);
     run("P_C_hidden_charm", test_P_C_hidden_charm);
+    run("P_C_SigmaCS", test_P_C_SigmaCS);
     run("bottom_catalog", test_bottom_catalog);
     run("bottom_channels", test_bottom_channels);
     run("element_counts", test_element_counts);

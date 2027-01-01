@@ -17,6 +17,9 @@ enum class Gamma : std::size_t {
     gamma5,         // gamma5
     C_gamma5,       // C*gamma5
     gamma5_C,       // gamma5*C
+    C_gamma1,       // C*gamma1
+    C_gamma2,       // C*gamma2
+    C_gamma3,       // C*gamma3
     COUNT
 };  // ordering of gamma matrices
 
@@ -31,6 +34,9 @@ inline const std::vector<std::vector<int>> igm = {
     {2, 3, 0, 1},   // gamma5
     {1, 0, 3, 2},   // C*gamma5
     {1, 0, 3, 2},   // gamma5*C
+    {0, 1, 2, 3},   // C*gamma1
+    {0, 1, 2, 3},   // C*gamma2
+    {1, 0, 3, 2},   // C*gamma3
 };  // non-zero idx of gamma matrix
 
 inline const std::vector<std::vector<dcomplex>> zgm = {
@@ -42,6 +48,9 @@ inline const std::vector<std::vector<dcomplex>> zgm = {
     { {-1, 0}, {-1, 0}, {-1, 0}, {-1, 0} },     // gamma5
     { {+1, 0}, {-1, 0}, {+1, 0}, {-1, 0} },     // C*gamma5
     { {+1, 0}, {-1, 0}, {+1, 0}, {-1, 0} },     // gamma5*C
+    { { 0,-1}, { 0,+1}, { 0,+1}, { 0,-1} },     // C*gamma1
+    { {+1, 0}, {+1, 0}, {-1, 0}, {-1, 0} },     // C*gamma2
+    { { 0,+1}, { 0,+1}, { 0,-1}, { 0,-1} },     // C*gamma3
 };  // non-zero val of gamma matrix
 
 constexpr double eps(const int i, const int j, const int k) noexcept {

@@ -31,6 +31,11 @@ public:
         return Hadron(std::move(name), std::move(abbr), HadronKind::baryon, std::move(slots), n,
                       std::move(terms), ChiKind::baryon_Cg5);
     }
+    static Hadron baryon_dec(std::string name, std::string abbr, std::vector<Flavor> slots, double n,
+                             std::vector<OperatorTerm> terms) {
+        return Hadron(std::move(name), std::move(abbr), HadronKind::baryon, std::move(slots), n,
+                      std::move(terms), ChiKind::baryon_Cgk);
+    }
     static Hadron meson_ps(std::string name, std::string abbr, std::vector<Flavor> slots, double n) {
         std::vector<OperatorTerm> terms = {{1.0, slots}};
         return Hadron(std::move(name), std::move(abbr), HadronKind::meson, std::move(slots), n,
