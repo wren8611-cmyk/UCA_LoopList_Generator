@@ -74,7 +74,7 @@ A source citation is inline code that says from which line of which file of the 
 
 - Write the path relative to the repo root. A path may contain ASCII letters, digits and `. _ / + - *`.
 - `lastpath` is a variable of the filter: the file of the last resolved citation in the same section. It is updated by a resolved citation and by inline code that resolves as a file name (e.g. `` `Chi.hxx` ``). It is emptied at each heading.
-- A citation by file name only (e.g. `` `Perms.hxx:1` ``) is resolved when exactly one file of that name exists in the repo (outside `.git/` and `refs/`). With two or more it is not resolved.
+- A citation by file name only (e.g. `` `P_C.hxx:1` ``) is resolved when exactly one file of that name exists in the repo (outside `.git/` and `refs/`). With two or more it is not resolved.
 
 The typesetting depends on the place.
 

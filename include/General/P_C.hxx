@@ -10,7 +10,7 @@
 
 namespace General {
 
-// The function P_C(p), stored in the same way as P_W(p).
+// The permutations p with P_C(p) != 0 and the values P_C(p), stored in the same way as in P_W.
 struct P_C {
     std::vector<PRow> rows;
 };

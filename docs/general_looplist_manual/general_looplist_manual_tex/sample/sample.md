@@ -26,7 +26,7 @@ An unnumbered heading is not in the table of contents; it appears only in the bo
 
 Parentheses that contain only citations become a footnote (`include/General/Chi.hxx:1-5`). Several citations in one pair of parentheses give one footnote (`include/General/Chi.hxx:1`, `:3`).
 
-Parentheses mixed with other words (defined in `include/General/Chi.hxx:2`) stay small in the text. A citation outside parentheses, `include/General/Ordering.hxx:1`, also stays in the text. One inline code with several lines, `include/General/Ordering.hxx:1, :3`, stays in the text as well. A citation by file name only, `Perms.hxx:1`, is resolved only if the name is unique in the repository. A line number without backquotes is a citation only inside parentheses (:4).
+Parentheses mixed with other words (defined in `include/General/Chi.hxx:2`) stay small in the text. A citation outside parentheses, `include/General/Ordering.hxx:1`, also stays in the text. One inline code with several lines, `include/General/Ordering.hxx:1, :3`, stays in the text as well. A citation by file name only, `P_C.hxx:1`, is resolved only if the name is unique in the repository. A line number without backquotes is a citation only inside parentheses (:4).
 
 A function name is written as inline code, such as `build_loop_list()`. A long inline code such as `include/General/HadronCatalog.hxx` can break after `/`.
 

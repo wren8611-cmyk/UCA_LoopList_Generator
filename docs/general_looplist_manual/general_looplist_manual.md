@@ -1,7 +1,7 @@
 # Manual of the general loop-list generator `gen_lst_general`
 
-- Code: commit `f6536bf` of the branch `general-listgen` of this repository (2026-12-30)
-- Date of this document: 2026-12-30
+- Code: commit `48f73a5` of the branch `general-listgen` of this repository (2027-01-01)
+- Date of this document: 2027-01-01
 
 ## Contents
 
@@ -20,7 +20,7 @@
 
 hadron_force computes the correlation function of two hadrons as a sum of products of two blocks. The block of a sink hadron is its operator contracted with quark propagators; the color and Dirac indices of the propagators at the source stay open. A loop list is the table of the coefficients of this sum, with one coefficient for each combination of the open indices of the two blocks. The coefficients are fixed by the operators of the hadrons at the sink and at the source. They do not depend on the gauge configuration.
 
-`gen_lst_general` computes the loop lists of a channel and writes them in the format that hadron_force reads. A channel is a pair of sink hadrons together with a pair of source hadrons. The coefficients satisfy Equation (3.1.2), and the program evaluates Equation (3.4.2).
+`gen_lst_general` computes the loop lists of a channel and writes them in the format that hadron_force reads. A channel is a pair of sink hadrons together with a pair of source hadrons. The coefficients satisfy Equation (3.1.2), and the program evaluates Equation (3.4.4).
 
 The input of the program is two tables in the code:
 
@@ -31,14 +31,14 @@ The command line selects the output directory and the rows (Section 5.2).
 
 ### 1.2 From the tables to the files
 
-`main` validates the rows of the channel table and calls `generate_looplist` for each selected row (`progs/gen_lst_general.cxx:38`, `:43`, `:108`). For one channel, `generate_looplist` goes through these steps (`include/General/Generate.hxx:71-211`):
+`main` validates the rows of the channel table and calls `generate_looplist` for each selected row (`progs/gen_lst_general.cxx:38`, `:43`, `:108`). For one channel, `generate_looplist` goes through these steps (`include/General/Generate.hxx:39-174`):
 
 | Step | Result | Function | Described in |
 |---|---|---|---|
 | 1 | the terms of the source operator of the pair, each with a coefficient and the flavors of its quark fields | `TwoHadronSource::terms` | Section 3.2 |
-| 2 | for each term, the assignment of its quark fields to the open indices of the two blocks, with a sign | `make_W` | Section 3.3 |
-| 3 | the permutation table: for each term and each exchange of open indices of equal flavor, an assignment and a coefficient that contains the normalization of the blocks | `make_perms` | Section 3.4 |
-| 4 | for each combination of the spin components of the two source operators, the non-zero coefficients, made from the color-spin factors of the two source operators and the permutation table, and written as one list file | `chi_nonzeros`, `build_looplist`, `save_hal` | Section 2.3, Section 3.5, Section 6.3 |
+| 2 | the function $P_W$ of Equation (3.3.1): for each term, the assignment of its quark fields to the open indices of the two blocks, with a coefficient and a sign | `make_P_W` | Section 3.3 |
+| 3 | the function $P_{\mathcal C}$ of Equation (3.4.3): for each term and each exchange of open indices of equal flavor, an assignment and a coefficient that contains the normalization of the blocks | `make_P_C` | Section 3.4 |
+| 4 | for each combination of the spin components of the two source operators, the non-zero coefficients, made from the color-spin factors of the two source operators and $P_{\mathcal C}$, and written as one list file | `chi_nonzeros`, `build_looplist`, `save_hal` | Section 2.3, Section 3.5, Section 6.3 |
 | 5 | the file `info.txt` of the channel | `generate_looplist` | Section 6.4 |
 
 ### 1.3 Scope
@@ -51,7 +51,7 @@ The command line selects the output directory and the rows (Section 5.2).
 
 ### 1.4 Conventions of this document
 
-The document describes the code at commit `f6536bf`. A citation such as `include/General/Chi.hxx:51-90` names lines of a file of this repository at that commit, with the path relative to the root of the repository. Statements about hadron_force refer to the code of the BM_nondiag_extension repo at commit `7e63201`.
+The document describes the code at commit `48f73a5`. A citation such as `include/General/Chi.hxx:51-90` names lines of a file of this repository at that commit, with the path relative to the root of the repository. Statements about hadron_force refer to the code of the BM_nondiag_extension repo at commit `7e63201`.
 
 ## Chapter 2: Hadrons
 
@@ -61,7 +61,7 @@ Each hadron is one constant of the catalog `include/General/HadronCatalog.hxx`. 
 
 At the sink, $q(a,\alpha;x)$ is the quark field of the flavor $q$ with the color $a=0,1,2$ and the Dirac index $\alpha=0,\dots,3$ at the position $x$, and $\bar q(a,\alpha;x)$ is its conjugate field. At the source, the fields are $q(\xi')$ and $\bar q(\xi')$ with the color-spin index $\xi'=(a',\alpha')$; their position is not written. Indices with a prime belong to the source. The code stores $\xi'$ as the packed index $a'+3\alpha'$, a number from 0 to 11 (`include/General/Chi.hxx:17-18`).
 
-The flavors are the enumerators of `Flavor`: the quark flavors `u`, `d`, `s`, `c`, `b` and the antiquark flavors `ubar`, `dbar`, `sbar`, `cbar`, `bbar` (`include/General/Flavor.hxx:9`). For an antiquark flavor $f$, $\hat f$ is the quark flavor of which $f$ is the antiquark: $\hat f$ is `c` for $f=$ `cbar`.
+The flavors are the enumerators of `Flavor`: quark flavors such as `u` and `c`, and antiquark flavors such as `ubar` and `cbar` (`include/General/Flavor.hxx:9`). For an antiquark flavor $f$, $\hat f$ is the quark flavor of which $f$ is the antiquark: $\hat f$ is `c` for $f=$ `cbar`.
 
 $\langle\cdots\rangle_F$ is the Wick contraction of the quark fields on one gauge configuration, restricted to the contractions of a field at the sink with a field at the source.
 
@@ -88,8 +88,6 @@ inline const Hadron Proton   = Hadron::baryon("Proton",   "Prot_", {u, d, u}, +0
 inline const Hadron Dbar0     = Hadron::meson_ps ("Dbar0",     "DbarZ", {u, cbar}, +1.0);
 ```
 
-(`include/General/HadronCatalog.hxx:17`, `:27`)
-
 A baryon is made by `Hadron::baryon(name, abbr, slots, n, terms)`, and a meson by `Hadron::meson_ps(name, abbr, slots, n)` or `Hadron::meson_vec(name, abbr, slots, n)` (`include/General/Hadron.hxx:29-43`). The arguments are:
 
 | Argument | Symbol | Content |
@@ -112,10 +110,10 @@ A hadron stands at the sink or at the source of a channel. The two places use di
 
 | Argument | Hadron at the sink | Hadron at the source |
 |---|---|---|
-| `slots` | the flavors $f_i$ in the order of the source indices of the block (Section 2.4); the source fields are matched to them (Section 3.3), and they fix the exchanges of indices of equal flavor (Section 3.4) (`include/General/TwoHadron.hxx:24-33`, `include/General/WTensor.hxx:29`, `include/General/Perms.hxx:23`) | only their number (`include/General/BuildLoopList.hxx:43-44`); for a meson, the function also copies them into the single term (`include/General/Hadron.hxx:35`, `:40`) |
+| `slots` | the flavors $f_i$ in the order of the source indices of the block (Section 2.4); the source fields are matched to them (Section 3.3), and they fix the exchanges of indices of equal flavor (Section 3.4) (`include/General/TwoHadron.hxx:24-33`, `include/General/P_W.hxx:33`, `include/General/P_C.hxx:23`) | only their number (`include/General/BuildLoopList.hxx:42-43`); for a meson, the function also copies them into the single term (`include/General/Hadron.hxx:35`, `:40`) |
 | `n` | the normalization $n_H$ of the block, which the coefficient divides out (Section 3.4) (`include/General/TwoHadron.hxx:30-33`) | not used |
-| `terms` | not used | the coefficient $c$ and the flavors of each term of the source operator (Section 2.3) (`include/General/TwoHadron.hxx:46-57`, `include/General/WTensor.hxx:31-34`) |
-| the function | not used | the `ChiKind`: the color-spin factor of the source operator (Section 2.3) and the number of source spins (`include/General/BuildLoopList.hxx:41-42`, `include/General/TwoHadron.hxx:58-59`) |
+| `terms` | not used | the coefficient $c$ and the flavors of each term of the source operator (Section 2.3) (`include/General/TwoHadron.hxx:46-57`, `include/General/P_W.hxx:35-38`) |
+| the function | not used | the `ChiKind`: the color-spin factor of the source operator (Section 2.3) and the number of source spins (`include/General/BuildLoopList.hxx:40-41`, `include/General/TwoHadron.hxx:58-59`) |
 
 `Hadron::validate()` checks all arguments of a hadron at both places (Section 2.6).
 
@@ -159,50 +157,36 @@ The block of a meson $H$ with the slots $(f_1,f_2)$ is
 
 $$\mathcal B^{H}(x;\xi'_1,\xi'_2)=n_H\,\bigl\langle H(x)\,\bar f_1(\xi'_1)\,\hat f_2(\xi'_2)\bigr\rangle_F \tag{2.4.2}$$
 
-The source fields stand in the same order as in the source operators of Equation (2.3.2) and Equation (2.3.5). The slot $i$ is the $i$-th source index of the block: $\xi'_i$ is the source index of a propagator of the flavor $f_i$, or of the flavor $\hat f_i$ for an antiquark slot (`include/General/HadronCatalog.hxx:12-14`, `:23-25`). The contraction contains every pairing of the source fields with the fields of $H$, also when several slots have the same flavor.
+The source fields stand in the same order as in the source operators of Equation (2.3.2) and Equation (2.3.5). The slot $i$ is the $i$-th source index of the block: $\xi'_i$ is the source index of a propagator of the flavor $f_i$, or of the flavor $\hat f_i$ for an antiquark slot. The contraction contains every pairing of the source fields with the fields of $H$, also when several slots have the same flavor.
 
 An entry of the catalog describes the block that hadron_force makes for the hadron. `slots` gives the order of the source indices of that block, and `n` gives its normalization for the operator $H$ of `terms`.
 
 $G_H$ is the group of the permutations $\sigma$ of the slots of $H$ with $f_{\sigma(i)}=f_i$ for every slot $i$, and $\lvert G_H\rvert$ is the number of its elements (`include/General/Hadron.hxx:53-54`). For the slots (u, d, u), $G_H$ contains the identity and the exchange of the slots 1 and 3.
 
-### 2.5 The hadrons of the catalog
+### 2.5 From the block of hadron_force to an entry
 
-The catalog has four baryons (`include/General/HadronCatalog.hxx:17-21`). The last column names the function of hadron_force that makes the block.
+All hadrons are in the file `include/General/HadronCatalog.hxx`. The arguments `slots`, `n` and `terms` of an entry follow from the function of hadron_force that makes the block. This section shows it for a few entries.
 
-| Constant | `abbr` | `slots` | `n` | `terms` | $\lvert G_H\rvert$ | hadron_force |
-|---|---|---|---|---|---|---|
-| `Proton` | `Prot_` | (u, d, u) | $+1/2$ | `{ +1.0, {u, d, u} }` | 2 | `PlusEq_Proton_snk` |
-| `Neutron` | `Neut_` | (d, u, d) | $-1/2$ | `{ -1.0, {d, u, d} }` | 2 | `PlusEq_Proton_snk` |
-| `LambdaC` | `LambC` | (c, d, u) | $+1$ | `{ +1.0/sqrt6, {c, d, u} }`, `{ +1.0/sqrt6, {u, c, d} }`, `{ -2.0/sqrt6, {d, u, c} }` | 1 | `PlusEq_Lamb_uds_snk` |
-| `SigmaCPP` | `SgCPP` | (u, c, u) | $-1/2$ | `{ -1.0, {u, c, u} }` | 2 | `PlusEq_Proton_snk` |
+hadron_force makes the block of the proton with `PlusEq_Proton_snk`. With the slots (u, d, u), that block is Equation (2.4.1) with the prefactor $+1/2$ and the operator of the term `{ +1.0, {u, d, u} }`. This is the entry `Proton` of Section 2.2, with $n_H=+1/2$ and $\lvert G_H\rvert=2$.
 
-For `LambdaC`, Equation (2.3.2) is
+The entries `Neutron` and `LambdaC` are:
 
-$$\begin{aligned}\bar H'_{\alpha'}=\frac{1}{\sqrt6}\sum_{\xi'_1,\xi'_2,\xi'_3}\chi_{\alpha'}(\xi'_1,\xi'_2,\xi'_3)\,\Bigl[&\bar u(\xi'_3)\,\bar d(\xi'_2)\,\bar c(\xi'_1)+\bar d(\xi'_3)\,\bar c(\xi'_2)\,\bar u(\xi'_1)\\&-2\,\bar c(\xi'_3)\,\bar u(\xi'_2)\,\bar d(\xi'_1)\Bigr]\end{aligned} \tag{2.5.1}$$
-
-The three products belong to the three terms in the order of the catalog.
+```
+inline const Hadron Neutron = Hadron::baryon("Neutron", "Neut_", {d, u, d}, -0.5,
+    { { -1.0, {d, u, d} } });
+inline const Hadron LambdaC = Hadron::baryon("LambdaC", "LambC", {c, d, u}, +1.0,
+    { { +1.0/sqrt6, {c, d, u} }, { +1.0/sqrt6, {u, c, d} }, { -2.0/sqrt6, {d, u, c} } });
+```
 
 hadron_force makes the block of the neutron with the call that makes the block of the proton, with one propagator for `u` and `d`. With the slots (d, u, d), that block is Equation (2.4.1) with the prefactor $+1/2$ and the operator of the term `{ +1.0, {d, u, d} }`. The neutron operator of the catalog has the opposite sign, so $n_H=-1/2$. This operator is equal to the operator of the term `{ +1.0, {u, d, d} }`.
 
-hadron_force makes the block of `SigmaCPP` with `PlusEq_Proton_snk` and the propagators of `u` and `c`. With the slots (u, c, u), that block is Equation (2.4.1) with the prefactor $+1/2$ and the operator of the term `{ +1.0, {u, c, u} }`. The operator of the catalog has the opposite sign, so $n_H=-1/2$. This operator is the $\Sigma^+$ operator of hadron_force, the operator of the term `{ -1.0, {u, s, u} }`, with `c` in the place of `s`.
+hadron_force makes the block of `LambdaC` with `PlusEq_Lamb_uds_snk`. The slots (c, d, u) have three different flavors, so $\lvert G_H\rvert=1$. The operator has three terms, and Equation (2.3.2) is
 
-The catalog has thirteen mesons, all with $n_H=1$ and $\lvert G_H\rvert=1$ (`include/General/HadronCatalog.hxx:26-39`). hadron_force makes the block of a pseudoscalar meson with `PlusEq_Mqbarq_snk` and the block of a vector meson with `PlusEq_MqbarGmuMq_snk`. In the table, $\bar r\,\Gamma\,s$ stands for $\sum_{a}\sum_{\alpha,\beta}\bar r(a,\alpha)\,\Gamma_{\alpha\beta}\,s(a,\beta)$.
+$$\begin{aligned}\bar H'_{\alpha'}=\frac{1}{\sqrt6}\sum_{\xi'_1,\xi'_2,\xi'_3}\chi_{\alpha'}(\xi'_1,\xi'_2,\xi'_3)\,\Bigl[&\bar u(\xi'_3)\,\bar d(\xi'_2)\,\bar c(\xi'_1)+\bar d(\xi'_3)\,\bar c(\xi'_2)\,\bar u(\xi'_1)\\&-2\,\bar c(\xi'_3)\,\bar u(\xi'_2)\,\bar d(\xi'_1)\Bigr]\end{aligned} \tag{2.5.1}$$
 
-| Constant | `abbr` | Function | `slots` | $H$ | $\bar H'$ |
-|---|---|---|---|---|---|
-| `DM` | `DM___` | `meson_ps` | (d, cbar) | $\bar c\,\gamma_5\,d$ | $\bar d\,\gamma_5\,c$ |
-| `Dbar0` | `DbarZ` | `meson_ps` | (u, cbar) | $\bar c\,\gamma_5\,u$ | $\bar u\,\gamma_5\,c$ |
-| `DstarM` | `DstM_` | `meson_vec` | (d, cbar) | $\bar c\,\gamma_k\,d$ | $\bar d\,\gamma_{k'}\,c$ |
-| `Dstarbar0` | `DstbZ` | `meson_vec` | (u, cbar) | $\bar c\,\gamma_k\,u$ | $\bar u\,\gamma_{k'}\,c$ |
-| `rho` | `Rho__` | `meson_vec` | (u, dbar) | $\bar d\,\gamma_k\,u$ | $\bar u\,\gamma_{k'}\,d$ |
-| `pi` | `PiP__` | `meson_ps` | (u, dbar) | $\bar d\,\gamma_5\,u$ | $\bar u\,\gamma_5\,d$ |
-| `Jpsi` | `Jpsi_` | `meson_vec` | (c, cbar) | $\bar c\,\gamma_k\,c$ | $\bar c\,\gamma_{k'}\,c$ |
-| `BP` | `BP___` | `meson_ps` | (u, bbar) | $\bar b\,\gamma_5\,u$ | $\bar u\,\gamma_5\,b$ |
-| `BZ` | `BZ___` | `meson_ps` | (d, bbar) | $\bar b\,\gamma_5\,d$ | $\bar d\,\gamma_5\,b$ |
-| `BstarP` | `BstP_` | `meson_vec` | (u, bbar) | $\bar b\,\gamma_k\,u$ | $\bar u\,\gamma_{k'}\,b$ |
-| `BstarZ` | `BstZ_` | `meson_vec` | (d, bbar) | $\bar b\,\gamma_k\,d$ | $\bar d\,\gamma_{k'}\,b$ |
-| `EtaB` | `EtaB_` | `meson_ps` | (b, bbar) | $\bar b\,\gamma_5\,b$ | $\bar b\,\gamma_5\,b$ |
-| `Upsilon` | `Upsil` | `meson_vec` | (b, bbar) | $\bar b\,\gamma_k\,b$ | $\bar b\,\gamma_{k'}\,b$ |
+The three products belong to the three terms in the order of the entry.
+
+hadron_force makes the block of a pseudoscalar meson with `PlusEq_Mqbarq_snk` and the block of a vector meson with `PlusEq_MqbarGmuMq_snk`. With the operator of Equation (2.3.4), both have $n_H=1$. The entry `Dbar0` of Section 2.2 has the slots (u, cbar), so Equation (2.3.4) has the fields $\bar c$ and $u$, and Equation (2.3.5) has the fields $\bar u$ and $c$.
 
 ### 2.6 `Hadron::validate()`
 
@@ -244,21 +228,29 @@ $$\bar O'_{\lambda'}=\sum_{\rm terms}c\sum_{\xi'_1,\dots,\xi'_5}\chi_{\lambda'}(
 
 For two baryons, the fields are $\bar q_6(\xi'_6)\,\bar q_5(\xi'_5)\,\bar q_4(\xi'_4)\,\bar q_3(\xi'_3)\,\bar q_2(\xi'_2)\,\bar q_1(\xi'_1)$. For two mesons, they are $\bar q_3(\xi'_3)\,\hat q_4(\xi'_4)\,\bar q_1(\xi'_1)\,\hat q_2(\xi'_2)$.
 
-### 3.3 The source in the order of the slots: $\tilde\ell$ and $W_{\lambda'}$
+### 3.3 The source in the order of the slots: $\tilde\ell$, $P_W$ and $W_{\lambda'}$
 
-The blocks have their source indices in the order of the slots. For a term of the pair, an ordering $\tilde\ell$ is a permutation of $1,\dots,n_q$ with $q_j=f_{\tilde\ell_j}$ for every $j$: the field with the index $\xi'_j$ is a source field of the slot $\tilde\ell_j$. Renaming the summed indices so that the field of the slot $i$ carries $\xi'_i$, and bringing the anticommuting fields into the order of the slots, gives the factor ${\rm sgn}(\tilde\ell)$ and the arguments $\xi'_{\tilde\ell_1},\dots,\xi'_{\tilde\ell_{n_q}}$ of $\chi_{\lambda'}$. The sum over the terms that have an ordering is
+The blocks have their source indices in the order of the slots. For a term of the pair, an ordering $\tilde\ell$ is a permutation of $1,\dots,n_q$ with $q_j=f_{\tilde\ell_j}$ for every $j$: the field with the index $\xi'_j$ is a source field of the slot $\tilde\ell_j$. Renaming the summed indices so that the field of the slot $i$ carries $\xi'_i$, and bringing the anticommuting fields into the order of the slots, gives the factor ${\rm sgn}(\tilde\ell)$ and the arguments $\xi'_{\tilde\ell_1},\dots,\xi'_{\tilde\ell_{n_q}}$ of $\chi_{\lambda'}$.
 
-$$W_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\sum_{\rm terms}c\;{\rm sgn}(\tilde\ell)\;\chi_{\lambda'}(\xi'_{\tilde\ell_1},\dots,\xi'_{\tilde\ell_{n_q}}) \tag{3.3.1}$$
+The function $P_W(p)$ of the permutations $p=(p_1,\dots,p_{n_q})$ of $1,\dots,n_q$ collects the orderings and the factors of all terms. With $\delta(p;p')=\prod_{j=1}^{n_q}\delta_{p_j,p'_j}$, it is
 
-With it, these terms together have the form of Equation (3.2.2) with a single term: $c=1$, $W_{\lambda'}$ in the place of $\chi_{\lambda'}$, and $f_j$ in the place of $q_j$.
+$$P_W(p)=\sum_{\rm terms}c\;{\rm sgn}(\tilde\ell)\;\delta(p;\tilde\ell) \tag{3.3.1}$$
 
-`make_W(sink, source)` makes one row `WRow{ltilde, coef}` per term (`include/General/WTensor.hxx:28-37`). `ltilde` is the first element of `matching_orderings(sink.slots(), term.flavors_)`, which returns all orderings in lexicographic order (`include/General/Ordering.hxx:21-40`). The code counts the slots from 0, so `ltilde[j-1]` is $\tilde\ell_j-1$. `coef` is $c\,{\rm sgn}(\tilde\ell)$. When several slots have the same flavor, a term has several orderings; each of them gives the same $\mathcal C_{\lambda'}$ after the sum over $G$ of Section 3.4.
+The sum runs over the terms that have an ordering, with one ordering $\tilde\ell$ per term. For $p'=(3,1,2,4,5)$, $\delta(p;p')$ is written $\delta(p;31245)$. The sum of these terms with their color-spin factor is
+
+$$W_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\sum_p P_W(p)\;\chi_{\lambda'}(\xi'_{p_1},\dots,\xi'_{p_{n_q}}) \tag{3.3.2}$$
+
+where $p$ runs over all permutations of $1,\dots,n_q$. With it, these terms together have the form of Equation (3.2.2) with a single term: $c=1$, $W_{\lambda'}$ in the place of $\chi_{\lambda'}$, and $f_j$ in the place of $q_j$.
+
+`make_P_W(sink, source)` returns a `P_W`, which lists the permutations $p$ with $P_W(p)\neq0$ and the values $P_W(p)$, as rows `PRow{p, value}` (`include/General/P_W.hxx:16-41`). A permutation without a row has $P_W(p)=0$. There is one row per term that has an ordering: `p[j-1]` is $\tilde\ell_j-1$, because the code counts the slots from 0, and `value` is $c\,{\rm sgn}(\tilde\ell)$. $\tilde\ell$ is the first element of `matching_orderings(sink.slots(), term.flavors_)`, which returns all orderings in lexicographic order (`include/General/Ordering.hxx:21-40`). Two terms with the same flavors $(q_1,\dots,q_{n_q})$ would give two rows with the same $p$; $P_W(p)$ is then the sum of their `value`.
+
+When several slots have the same flavor, a term has several orderings, and $P_W$ depends on which one is taken. In the channel `LambC_DbarZ_Prot__EtaC_`, the slots are (c, d, u, u, cbar), and the source has one term, with $c=1$ and the flavors (u, d, u, c, cbar). The ordering (3, 2, 4, 1, 5), which the code takes, gives $P_W(p)=\delta(p;32415)$. The ordering (4, 2, 3, 1, 5) gives $P_W(p)=-\delta(p;42315)$. Each ordering gives the same $\mathcal C_{\lambda'}$ after the sum over $G$ of Section 3.4.
 
 A term whose flavors are not a rearrangement of the slot flavors has no ordering and gives no row. Such a term does not contribute to Equation (3.1.2), because one of its fields has no sink field of its flavor.
 
-The log and `info.txt` print a row as `%+.4f*{digits}`, with the coefficient `coef` and the digits $\tilde\ell_1\cdots\tilde\ell_{n_q}$, for example `+0.4082*{31245}` (`include/General/WTensor.hxx:39-53`).
+The log and `info.txt` print a row as `%+.4f*{digits}`, with the coefficient `value` and the digits $p_1\cdots p_{n_q}$ (`include/General/P_W.hxx:43-57`). For example, `+0.4082*{31245}` stands for $+0.4082\,\delta(p;31245)$.
 
-### 3.4 Exchanges of slots of equal flavor: $G$, $\kappa$ and the permutation table
+### 3.4 Exchanges of slots of equal flavor: $G$, $\kappa$ and $P_{\mathcal C}$
 
 $G$ is the group of the permutations $\pi$ of the $n_q$ slots of the pair with $f_{\pi(i)}=f_i$ for every slot $i$ (`include/General/Ordering.hxx:42-44`). It contains the exchanges of slots of equal flavor inside one hadron and between the two hadrons.
 
@@ -272,21 +264,27 @@ The left-hand side of Equation (3.1.2) is the sum over the $\xi'$ of $W_{\lambda
 
 $$\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\kappa\sum_{\pi\in G}{\rm sgn}(\pi)\,W_{\lambda'}(\xi'_{\pi(1)},\dots,\xi'_{\pi(n_q)}) \tag{3.4.2}$$
 
-Inserting Equation (3.3.1) gives one contribution per term and per $\pi$:
+The function $P_{\mathcal C}(p)$ of the permutations $p$ contains this sum over $G$:
 
-$$\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\sum_{\rm terms}\sum_{\pi\in G}v\;\chi_{\lambda'}(\xi'_{p_1},\dots,\xi'_{p_{n_q}}),\qquad p_j=\pi(\tilde\ell_j),\quad v=\kappa\,c\,{\rm sgn}(\tilde\ell)\,{\rm sgn}(\pi) \tag{3.4.3}$$
+$$\begin{aligned}P_{\mathcal C}(p)&=\kappa\sum_{\pi\in G}{\rm sgn}(\pi)\,P_W\bigl(\pi^{-1}(p_1),\dots,\pi^{-1}(p_{n_q})\bigr)\\&=\kappa\sum_{\rm terms}\sum_{\pi\in G}c\;{\rm sgn}(\tilde\ell)\,{\rm sgn}(\pi)\;\delta(p;\pi\circ\tilde\ell)\end{aligned} \tag{3.4.3}$$
 
-The permutation table is the list of the pairs $(p,v)$. `make_perms(W, sink)` makes it with one `Permutation{idx, value}` per row of $W$ and per $\pi$, where `idx[j-1]` is $p_j-1$ and `value` is $v$ (`include/General/Perms.hxx:22-34`). `TwoHadronSink::kappa()` returns $\kappa$ (`include/General/TwoHadron.hxx:30-33`).
+Here $\pi\circ\tilde\ell$ is the permutation with $(\pi\circ\tilde\ell)_j=\pi(\tilde\ell_j)$. Inserting Equation (3.3.2) into Equation (3.4.2) gives the coefficient in terms of $P_{\mathcal C}$:
+
+$$\mathcal C_{\lambda'}(\xi'_1,\dots,\xi'_{n_q})=\sum_p P_{\mathcal C}(p)\;\chi_{\lambda'}(\xi'_{p_1},\dots,\xi'_{p_{n_q}}) \tag{3.4.4}$$
+
+$P_W$ and $P_{\mathcal C}$ do not depend on the source spins $\lambda'$. $P_{\mathcal C}$ does not depend on which ordering $\tilde\ell$ is taken: in the example of Section 3.3, both orderings give $P_{\mathcal C}(p)=\delta(p;32415)-\delta(p;42315)$.
+
+`make_P_C(pw, sink)` returns a `P_C`, which lists the permutations $p$ with $P_{\mathcal C}(p)\neq0$ and the values $P_{\mathcal C}(p)$ in the same way (`include/General/P_C.hxx:13-34`). There is one row per row of `pw` and per $\pi$: `p[j-1]` is $\pi(\tilde\ell_j)-1$, and `value` is $\kappa\,c\,{\rm sgn}(\tilde\ell)\,{\rm sgn}(\pi)$. `TwoHadronSink::kappa()` returns $\kappa$ (`include/General/TwoHadron.hxx:30-33`).
 
 ### 3.5 The elements of a list: `build_looplist`
 
-`build_looplist(perms, source, i_spin1, i_spin2)` evaluates Equation (3.4.3) for one $\lambda'$ (`include/General/BuildLoopList.hxx:39-86`):
+`build_looplist(pc, source, i_spin1, i_spin2)` evaluates Equation (3.4.4) for one $\lambda'$ (`include/General/BuildLoopList.hxx:39-85`). The sum over $p$ runs over the rows of `pc`, because $P_{\mathcal C}(p)=0$ for every other $p$. The steps are:
 
 1. For each pair $(e_1,e_2)$ of non-zero elements of $\chi^{H'_1}_{\lambda'_1}$ and $\chi^{H'_2}_{\lambda'_2}$, the packed indices of $e_1$ followed by those of $e_2$ form $\eta=(\eta_1,\dots,\eta_{n_q})$.
-2. For each row $(p,v)$ of the permutation table, the element with $\xi'_{p_j}=\eta_j$ receives $v$ times the values of $e_1$ and $e_2$.
+2. For each row `PRow{p, value}` of `pc`, the element with $\xi'_{p_j}=\eta_j$ receives `value` times the values of $e_1$ and $e_2$.
 3. The contributions to one element are added.
 
-An element whose contributions add up to $\lvert\mathcal C_{\lambda'}\rvert<10^{-12}$ is dropped (`include/General/BuildLoopList.hxx:21`, `:76`). The log and `info.txt` give three numbers for each list (`:23-27`):
+An element whose contributions add up to $\lvert\mathcal C_{\lambda'}\rvert<10^{-12}$ is dropped (`include/General/BuildLoopList.hxx:21`, `:75`). The log and `info.txt` give three numbers for each list (`:23-27`):
 
 | Name | Content |
 |---|---|
@@ -294,17 +292,17 @@ An element whose contributions add up to $\lvert\mathcal C_{\lambda'}\rvert<10^{
 | `max_abs_dropped` | largest $\lvert\mathcal C_{\lambda'}\rvert$ of the dropped elements |
 | `min_abs_kept` | smallest $\lvert\mathcal C_{\lambda'}\rvert$ of the elements of the list |
 
-`generate_looplist` calls `build_looplist` for every pair (`i_spin1`, `i_spin2`), sorts the list and writes it (`include/General/Generate.hxx:153-159`, Section 6.3).
+`generate_looplist` calls `build_looplist` for every pair (`i_spin1`, `i_spin2`), sorts the list and writes it (`include/General/Generate.hxx:121-127`, Section 6.3).
 
 ### 3.6 Example: `LambC_DbarZ_LambC_DbarZ`
 
 The row has `LambdaC` and `Dbar0` at the sink and at the source. The slots of the pair are $(f_1,\dots,f_5)=$ (c, d, u, u, cbar), with $n_{H_1}=n_{H_2}=1$ and $\lvert G_{H_1}\rvert=\lvert G_{H_2}\rvert=1$, so $\kappa=1$. $G$ has two elements: the identity and the exchange of the slots 3 and 4, which both have the flavor `u`. The source has three terms, each with ${\rm sgn}(\tilde\ell)=+1$:
 
-| Term | $c$ | $(q_1,\dots,q_5)$ | $\tilde\ell$ | $p$ and $v$ for the identity | $p$ and $v$ for the exchange |
-|---|---|---|---|---|---|
-| 0 | $+1/\sqrt6$ | (c, d, u, u, cbar) | (1, 2, 3, 4, 5) | (1, 2, 3, 4, 5), $+1/\sqrt6$ | (1, 2, 4, 3, 5), $-1/\sqrt6$ |
-| 1 | $+1/\sqrt6$ | (u, c, d, u, cbar) | (3, 1, 2, 4, 5) | (3, 1, 2, 4, 5), $+1/\sqrt6$ | (4, 1, 2, 3, 5), $-1/\sqrt6$ |
-| 2 | $-2/\sqrt6$ | (d, u, c, u, cbar) | (2, 3, 1, 4, 5) | (2, 3, 1, 4, 5), $-2/\sqrt6$ | (2, 4, 1, 3, 5), $+2/\sqrt6$ |
+| Term | $c$ | $(q_1,\dots,q_5)$ | $\tilde\ell$ |
+|---|---|---|---|
+| 0 | $+1/\sqrt6$ | (c, d, u, u, cbar) | (1, 2, 3, 4, 5) |
+| 1 | $+1/\sqrt6$ | (u, c, d, u, cbar) | (3, 1, 2, 4, 5) |
+| 2 | $-2/\sqrt6$ | (d, u, c, u, cbar) | (2, 3, 1, 4, 5) |
 
 The source operator is Equation (3.2.2) with these terms:
 
@@ -312,13 +310,21 @@ $$\begin{aligned}\bar O'_{\alpha'}=\frac{1}{\sqrt6}\sum_{\xi'_1,\dots,\xi'_5}\ch
 
 $$\chi_{\alpha'}(\xi'_1,\dots,\xi'_5)=\epsilon_{a'_1a'_2a'_3}\,(C\gamma_5)_{\alpha'_1\alpha'_2}\,\delta_{\alpha'_3\alpha'}\;\delta_{a'_4a'_5}\,(\gamma_5)_{\alpha'_4\alpha'_5} \tag{3.6.2}$$
 
-In the rows of the exchange, the `u` field of the source `LambdaC` goes to the slot 4, which is the `u` slot of the sink `Dbar0`. The source spin is the index $\alpha'$ of `LambdaC`, so the channel has four list files. Section 5.3 shows the log of this channel, and Section 6.4 its `info.txt`.
+Equation (3.3.1) and Equation (3.4.3) give
+
+$$P_W(p)=\frac{1}{\sqrt6}\bigl[\delta(p;12345)+\delta(p;31245)-2\,\delta(p;23145)\bigr] \tag{3.6.3}$$
+
+$$\begin{aligned}P_{\mathcal C}(p)=\frac{1}{\sqrt6}\bigl[&\delta(p;12345)-\delta(p;12435)+\delta(p;31245)-\delta(p;41235)\\&-2\,\delta(p;23145)+2\,\delta(p;24135)\bigr]\end{aligned} \tag{3.6.4}$$
+
+The terms $\delta(p;12435)$, $\delta(p;41235)$ and $\delta(p;24135)$ of $P_{\mathcal C}$ come from the exchange. In them, the `u` field of the source `LambdaC` goes to the slot 4, which is the `u` slot of the sink `Dbar0`.
+
+The source spin is the index $\alpha'$ of `LambdaC`, so the channel has four list files. Section 5.3 shows the log of this channel, and Section 6.4 its `info.txt`.
 
 ## Chapter 4: Channel table
 
 ### 4.1 The form of a row
 
-A channel is one row of the vector `channels` in `include/General/Channels.hxx`. A row is `{ sink pair, source pair }` or `{ sink pair, source pair, directory name }`. The pairs are made of the hadron constants of Section 2.5. Two examples are:
+A channel is one row of the vector `channels` in `include/General/Channels.hxx`. A row is `{ sink pair, source pair }` or `{ sink pair, source pair, directory name }`. The pairs are made of the hadron constants of the catalog (Chapter 2). Two examples are:
 
 ```
 { { Proton,   DM        }, { Proton,   DM        }, "ProtDM____ProtDM___"    },
@@ -332,7 +338,7 @@ The third entry is the directory name that hadron_force reads. hadron_force uses
 A row must satisfy these conditions:
 
 - Its name differs from the names of all other rows (`include/General/TwoHadron.hxx:92-100`). Two rows may have the same hadrons.
-- The flavors of the source are a rearrangement of the slot flavors of the sink (`include/General/Generate.hxx:109-114`).
+- The flavors of the source are a rearrangement of the slot flavors of the sink (`include/General/Generate.hxx:77-82`).
 - Its four hadrons pass `Hadron::validate()` (`include/General/TwoHadron.hxx:79-84`, Section 2.6).
 
 ### 4.2 The rows
@@ -353,31 +359,11 @@ For example, a row with the source `SigmaCPP` `DstarM` has 12 list files.
 
 The sink enters a list only through its slot flavors and $\kappa$ (Section 3.4), and flavors enter only through tests of equality (`include/General/Ordering.hxx:21-40`). Two channels therefore have the same list if they have the same $\kappa$, the same `ChiKind` for each source hadron, and slots and source terms that a one-to-one renaming of the flavors turns into each other. hadron_force uses this to read one list for several channels.
 
-For the same source, a sink with a pseudoscalar meson and a sink with the vector meson of the same slots have the same list. For the channels of the following four rows, hadron_force reads the list of the right column.
+For the same source, a sink with a pseudoscalar meson and a sink with the vector meson of the same slots have the same list. For example, hadron_force reads the list `ProtDstarM____ProtDstarM___` for the channel of the row `Prot__DM____Prot__DstM_`. The source is `Proton` `DstarM` in the channel and in the list, and the sinks `Proton` `DM` and `Proton` `DstarM` have the same slots and the same $\kappa$.
 
-| Row | List read by hadron_force |
-|---|---|
-| `Prot__DM____Prot__DstM_` | `ProtDstarM____ProtDstarM___` |
-| `Neut__DbarZ_Prot__DstM_` | `NeutDstarbarZ____ProtDstarM` |
-| `Prot__DstM__Prot__DM___` | `ProtDM____ProtDM___` |
-| `Neut__DstbZ_Prot__DM___` | `NeutDbarZ____ProtDM` |
+Channels with different heavy quarks are related by a renaming of the flavors. For example, hadron_force reads the list `ProtDM____ProtDM___` for the channel with `Proton` `BZ` at the sink and at the source, because `BZ` has the slots (d, bbar) and `DM` has the slots (d, cbar).
 
-The bottom channels of hadron_force read the following lists (`progs/test_general.cxx:468-488`). The sink is on the left and the source on the right, written with the constants of the catalog.
-
-| List read ($K_{\rm uca}$) | Bottom channels |
-|---|---|
-| `ProtEtaC_ProtEtaC` | Proton EtaB <- Proton EtaB |
-| `ProtJpsi_ProtJpsi` | Proton Upsilon <- Proton Upsilon |
-| `ProtDM____ProtDM___` | Proton BZ <- Proton BZ; Proton BstarZ <- Proton BZ |
-| `NeutDbarZ____ProtDM` | Neutron BP <- Proton BZ; Neutron BstarP <- Proton BZ |
-| `ProtDstarM____ProtDstarM___` | Proton BstarZ <- Proton BstarZ; Proton BZ <- Proton BstarZ |
-| `NeutDstarbarZ____ProtDstarM` | Neutron BstarP <- Proton BstarZ; Neutron BP <- Proton BstarZ |
-| `EtaC_____EtaC____` | EtaB EtaB <- EtaB EtaB; BP BP <- BP BP; Upsilon Upsilon <- EtaB EtaB; BstarP BstarP <- BP BP |
-| `JpsiJpsi_JpsiJpsi` | Upsilon Upsilon <- Upsilon Upsilon; BstarP BstarP <- BstarP BstarP; EtaB EtaB <- Upsilon Upsilon; BP BP <- BstarP BstarP |
-| `Jpsipi____Jpsipi_` | Upsilon pi <- Upsilon pi |
-| `Dsstar____Ds___` | BstarP BP <- BstarP BP |
-
-The channels of two B mesons in this table have isospin 1. The channels $B^{*}B$ and $B^{*}B^{*}$ with isospin 0 read the lists `Dstar____D___I0` and `Dstar____Dstar_I0`. `gen_lst_general` does not produce these two lists, because their source is a linear combination of two products of hadrons (Section 1.3).
+hadron_force also reads lists whose source is a linear combination of products of two hadrons. Examples are `Dstar____D___I0` and `Dstar____Dstar_I0`, for the channels $B^{*}B$ and $B^{*}B^{*}$ with isospin 0. `gen_lst_general` does not produce such lists (Section 1.3).
 
 ## Chapter 5: Usage
 
@@ -407,7 +393,7 @@ The target `gen_lst_general` is rebuilt at every call (`Makefile:16`, `:28`) and
 (`progs/gen_lst_general.cxx:20-23`)
 
 - `--list` prints one line per row of the channel table: $K_{\rm uca}$, the two sink hadrons, `<-`, and the two source hadrons (`progs/gen_lst_general.cxx:52-61`).
-- `<opath>` is the output directory. It is created if it does not exist (`include/General/Generate.hxx:151`).
+- `<opath>` is the output directory. It is created if it does not exist (`include/General/Generate.hxx:119`).
 - `--overwrite` allows the existing files of a channel to be replaced (Section 6.5). It may stand anywhere after `<opath>` (`progs/gen_lst_general.cxx:71-80`).
 - `K_uca ...` selects rows by name and generates them in the order of the names. Without names, all rows are generated in the order of the table (`progs/gen_lst_general.cxx:82-94`).
 
@@ -415,7 +401,7 @@ For example, `./gen_lst_general out LambC_DbarZ_LambC_DbarZ` writes the four lis
 
 ### 5.3 The log
 
-`generate_looplist` generates one channel and writes its log to standard output. Every line begins with `[<K_uca>]` (`include/General/Generate.hxx:90`). The log of `LambC_DbarZ_LambC_DbarZ`, the channel of Section 3.6, begins as follows. Long lines are broken here; a continuation line starts with four spaces. Three more `wrote` lines follow, for `loop_lst.1` to `loop_lst.3`.
+`generate_looplist` generates one channel and writes its log to standard output. Every line begins with `[<K_uca>]` (`include/General/Generate.hxx:58`). The log of `LambC_DbarZ_LambC_DbarZ`, the channel of Section 3.6, begins as follows. Long lines are broken here; a continuation line starts with four spaces. Three more `wrote` lines follow, for `loop_lst.1` to `loop_lst.3`.
 
 ```
 [LambC_DbarZ_LambC_DbarZ] sink LambdaC Dbar0: f = (c, d, u, u, cbar), n_H1 = 1,
@@ -426,8 +412,8 @@ For example, `./gen_lst_general out LambC_DbarZ_LambC_DbarZ` writes the four lis
     q = (u, c, d, u, cbar)
 [LambC_DbarZ_LambC_DbarZ] source LambdaC Dbar0 term 2: c = -0.81649658092772615,
     q = (d, u, c, u, cbar)
-[LambC_DbarZ_LambC_DbarZ] W = +0.4082*{12345} +0.4082*{31245} -0.8165*{23145}
-[LambC_DbarZ_LambC_DbarZ] perm rows per source term: 2 2 2 (total 6)
+[LambC_DbarZ_LambC_DbarZ] P_W = +0.4082*{12345} +0.4082*{31245} -0.8165*{23145}
+[LambC_DbarZ_LambC_DbarZ] P_C rows per source term: 2 2 2 (total 6)
 [LambC_DbarZ_LambC_DbarZ] wrote
     out/loop.2b_______.lst/loop.LambC_DbarZ_LambC_DbarZ.lst/spinor_rela/perm_full/loop_lst.0:
     n_entries = 1056, n_dropped = 186, max_abs_dropped = 0, min_abs_kept = 0.40824829046386307
@@ -435,12 +421,12 @@ For example, `./gen_lst_general out LambC_DbarZ_LambC_DbarZ` writes the four lis
 
 The lines are, in this order:
 
-1. `sink`: the slot flavors $f$, $n_{H_1}$, $n_{H_2}$, $\lvert G_{H_1}\rvert$, $\lvert G_{H_2}\rvert$ and $\kappa$ (`include/General/Generate.hxx:93-95`).
-2. `source ... term <i>`: $c$ and $q$ of one source term, one line per term (`:96-99`).
-3. `W`: the rows of $W$ in the form of Section 3.3 (`:100-101`).
-4. `perm rows per source term`: the number of rows of the permutation table that come from each source term, and their total (`:104-107`).
-5. `removed <path>`: only when `--overwrite` removes an existing `info.txt` (`:146-149`).
-6. `wrote <path>`: one line per list file, with the number of elements `n_entries` and the statistics `n_dropped`, `max_abs_dropped` and `min_abs_kept` of Section 3.5; `none` stands for a missing value (`:161-163`).
+1. `sink`: the slot flavors $f$, $n_{H_1}$, $n_{H_2}$, $\lvert G_{H_1}\rvert$, $\lvert G_{H_2}\rvert$ and $\kappa$ (`include/General/Generate.hxx:61-63`).
+2. `source ... term <i>`: $c$ and $q$ of one source term, one line per term (`:64-67`).
+3. `P_W`: the rows of $P_W$ in the form of Section 3.3 (`:68-69`).
+4. `P_C rows per source term`: the number of rows of $P_{\mathcal C}$ that come from each source term, and their total (`:72-75`).
+5. `removed <path>`: only when `--overwrite` removes an existing `info.txt` (`:114-117`).
+6. `wrote <path>`: one line per list file, with the number of elements `n_entries` and the statistics `n_dropped`, `max_abs_dropped` and `min_abs_kept` of Section 3.5; `none` stands for a missing value (`:129-131`).
 
 After all channels, the program prints `gen_lst_general: <k> channels succeeded, <m> failed` and one line `FAILED <K_uca>: <exception type>: <message>` per failed channel (`progs/gen_lst_general.cxx:119-120`).
 
@@ -462,13 +448,13 @@ The following conditions stop only the channel in which they occur, and the prog
 
 | Condition | Exception and message | Lines |
 |---|---|---|
-| the permutation table is empty: no source term is a rearrangement of the sink slots | `std::invalid_argument`: `generate_looplist: <K_uca>: the permutation table is empty; sink flavors f = (<f>), source term flavors q = (<q>) ...` | `include/General/Generate.hxx:109-114` |
-| two pairs of source spins give the same file name | `std::invalid_argument`: `generate_looplist: <K_uca>: several source spin pairs map to one list file: <path> <- (<spin>, <spin>) ...;` | `:118-135` |
-| a list file or `info.txt` of the channel exists, and `--overwrite` is not given | `std::runtime_error`: `generate_looplist: <K_uca>: output files exist and overwrite is not set: <paths>` | `:136-144` |
-| a non-zero element of a color-spin factor $\chi$ has a wrong number of packed indices | `std::invalid_argument`: `build_looplist: hadron <name> has <m> slots, but an element of its coefficient for i_spin=<i> has <k> entries` | `include/General/BuildLoopList.hxx:46-56` |
+| $P_{\mathcal C}$ has no row: no source term is a rearrangement of the sink slots | `std::invalid_argument`: `generate_looplist: <K_uca>: P_C is empty; sink flavors f = (<f>), source term flavors q = (<q>) ...` | `include/General/Generate.hxx:77-82` |
+| two pairs of source spins give the same file name | `std::invalid_argument`: `generate_looplist: <K_uca>: several source spin pairs map to one list file: <path> <- (<spin>, <spin>) ...;` | `:86-103` |
+| a list file or `info.txt` of the channel exists, and `--overwrite` is not given | `std::runtime_error`: `generate_looplist: <K_uca>: output files exist and overwrite is not set: <paths>` | `:104-112` |
+| a non-zero element of a color-spin factor $\chi$ has a wrong number of packed indices | `std::invalid_argument`: `build_looplist: hadron <name> has <m> slots, but an element of its coefficient for i_spin=<i> has <k> entries` | `include/General/BuildLoopList.hxx:45-55` |
 | a list file cannot be opened, written or renamed | `std::runtime_error`: `save_hal: cannot open ...`, `save_hal: writing ... failed` or `save_hal: renaming ... failed: <reason>` | `include/General/HalFormat.hxx:111-119` |
-| `info.txt.tmp` cannot be opened or written | `std::runtime_error`: `generate_looplist: cannot open <path>` or `generate_looplist: writing <path> failed` | `include/General/Generate.hxx:203-207` |
-| the existence of a path cannot be determined, `info.txt` cannot be removed, a directory cannot be created, or `info.txt.tmp` cannot be renamed | an exception of `std::filesystem`, reported as `std::runtime_error` | `include/General/Generate.hxx:140`, `:146-147`, `:151`, `:209` |
+| `info.txt.tmp` cannot be opened or written | `std::runtime_error`: `generate_looplist: cannot open <path>` or `generate_looplist: writing <path> failed` | `include/General/Generate.hxx:166-170` |
+| the existence of a path cannot be determined, `info.txt` cannot be removed, a directory cannot be created, or `info.txt.tmp` cannot be renamed | an exception of `std::filesystem`, reported as `std::runtime_error` | `include/General/Generate.hxx:108`, `:114-115`, `:119`, `:172` |
 
 The first three conditions are checked before any file or directory is removed or created, so a channel that stops at one of them leaves the output directory unchanged. A later failure leaves an incomplete channel directory (Section 6.5). The second and the fourth condition cannot occur with the three values of `ChiKind`; they matter for a new kind (Section 8.3).
 
@@ -476,7 +462,7 @@ The first three conditions are checked before any file or directory is removed o
 
 ### 6.1 Directory layout
 
-For one channel, `generate_looplist` writes these files (`include/General/Generate.hxx:40-51`, `:116-117`):
+For one channel, `generate_looplist` writes these files (`include/General/ListPath.hxx:20-31`, `include/General/Generate.hxx:84-85`):
 
 ```
 <opath>/
@@ -489,11 +475,11 @@ For one channel, `generate_looplist` writes these files (`include/General/Genera
             └─ ...
 ```
 
-hadron_force opens the file `./<rfile_uca>/<src_op_str>/<perm_dir>/loop_lst.<src_spin_str>`. Here `src_op_str` is `spinor_rela` for the relativistic source, and `perm_dir` is `perm_full`. Give as `<opath>` the directory that hadron_force reads as `./loop.lst` (`:40`). The value of `rfile_uca` for a channel is then `loop.lst/loop.2b_______.lst/loop.<K_uca>.lst`.
+hadron_force opens the file `./<rfile_uca>/<src_op_str>/<perm_dir>/loop_lst.<src_spin_str>`. Here `src_op_str` is `spinor_rela` for the relativistic source, and `perm_dir` is `perm_full`. Give as `<opath>` the directory that hadron_force reads as `./loop.lst` (`include/General/ListPath.hxx:20`). The value of `rfile_uca` for a channel is then `loop.lst/loop.2b_______.lst/loop.<K_uca>.lst`.
 
 ### 6.2 File names
 
-`spin_str(source, i_spin1, i_spin2)` gives the digits after `loop_lst.` (`include/General/Generate.hxx:32-38`). A baryon has the spinor digit $\alpha'=$ `i_spin`, a vector meson has the vector digit $k'-1=$ `i_spin`, and a pseudoscalar meson has no digit (`include/General/Chi.hxx:92-101`). The spinor digits of $H'_1$ and $H'_2$ come first, followed by their vector digits. A source without any digit has `spin_str` `0`.
+`spin_str(source, i_spin1, i_spin2)` gives the digits after `loop_lst.` (`include/General/ListPath.hxx:12-18`). A baryon has the spinor digit $\alpha'=$ `i_spin`, a vector meson has the vector digit $k'-1=$ `i_spin`, and a pseudoscalar meson has no digit (`include/General/Chi.hxx:92-101`). The spinor digits of $H'_1$ and $H'_2$ come first, followed by their vector digits. A source without any digit has `spin_str` `0`.
 
 | Source | `i_spin1`, `i_spin2` | `spin_str` |
 |---|---|---|
@@ -517,7 +503,7 @@ The digits `src_spin_str` of hadron_force have the same order, and the digit of 
 | 20 | $n_q N$ | packed indices of $\xi'_1,\dots,\xi'_{n_q}$ of each element (Section 2.1), one byte each, element by element |
 | $20+n_qN$ | $16N$ | real part and imaginary part of each coefficient, IEEE-754 doubles |
 
-The elements are in ascending order of their packed indices, with the last index as the most significant one (`include/General/Generate.hxx:157`, `include/Core/LoopList.hxx:195-219`). The file size is $20+(n_q+16)N$ bytes. A list without elements is written as a file of 20 bytes. This happens for the four files of `Prot__Prot__Prot__Prot_` with equal source spins (`progs/test_general.cxx:331`).
+The elements are in ascending order of their packed indices, with the last index as the most significant one (`include/General/Generate.hxx:125`, `include/Core/LoopList.hxx:195-219`). The file size is $20+(n_q+16)N$ bytes. A list without elements is written as a file of 20 bytes. This happens for the four files of `Prot__Prot__Prot__Prot_` with equal source spins (`progs/test_general.cxx:339`).
 
 The checksum `crc1` has the parameters of CRC-32/BZIP2: polynomial `0x04C11DB7`, initial value `0xFFFFFFFF`, most significant bit first, all bits inverted at the end (`include/General/HalFormat.hxx:25-44`). hadron_force compares both checksums when it reads a list.
 
@@ -525,7 +511,7 @@ The checksum `crc1` has the parameters of CRC-32/BZIP2: polynomial `0x04C11DB7`,
 
 ### 6.4 `info.txt`
 
-`info.txt` records the inputs and the results of one channel, one `key = value` per line (`include/General/Generate.hxx:166-198`):
+`info.txt` records the inputs and the results of one channel, one `key = value` per line (`include/General/Generate.hxx:134-161`):
 
 | Key | Value |
 |---|---|
@@ -535,14 +521,14 @@ The checksum `crc1` has the parameters of CRC-32/BZIP2: polynomial `0x04C11DB7`,
 | `slots` | slot flavors $f$ |
 | `n_H1`, `n_H2`, `size_G_H1`, `size_G_H2`, `kappa` | $n_{H_1}$, $n_{H_2}$, $\lvert G_{H_1}\rvert$, $\lvert G_{H_2}\rvert$, $\kappa$ |
 | `source_term` | one line per source term: $c$ and $q$ |
-| `W` | the rows of $W$ (Section 3.3) |
-| `perm` | one line per row of the permutation table: `idx` with the 0-based values $p_j-1$, and `value` $=v$ |
+| `P_W` | the rows of $P_W$ on one line, in the form of Section 3.3 |
+| `P_C` | one line per row of $P_{\mathcal C}$, in the same form |
 | `file` | one line per list file: file name, the two source spins, `n_entries`, `n_dropped`, `max_abs_dropped`, `min_abs_kept`, and the two checksums of the header in hexadecimal digits |
 | `revision` | the revision of the code (Section 5.1) |
 | `compiler` | the macro `__VERSION__` of the compiler |
 | `created` | local time of the run |
 
-The source spins are written as `alp=<alpha'>`, `gamma_5` or `gamma_<k'>` (`include/General/Chi.hxx:103-112`). Floating-point values have 17 significant digits (`include/General/Generate.hxx:75-79`), except the coefficients of `W`, which are rounded to four decimals (`include/General/WTensor.hxx:48`).
+The source spins are written as `alp=<alpha'>`, `gamma_5` or `gamma_<k'>` (`include/General/Chi.hxx:103-112`). Floating-point values have 17 significant digits (`include/General/Generate.hxx:43-47`), except the coefficients of `P_W` and `P_C`, which are rounded to four decimals (`include/General/P_W.hxx:48`).
 
 The `info.txt` of `LambC_DbarZ_LambC_DbarZ` is as follows. Here the first `file` line is broken into two lines, and `...` stands for the three other `file` lines.
 
@@ -560,28 +546,28 @@ kappa = 1
 source_term = c=0.40824829046386307 q=(c, d, u, u, cbar)
 source_term = c=0.40824829046386307 q=(u, c, d, u, cbar)
 source_term = c=-0.81649658092772615 q=(d, u, c, u, cbar)
-W = +0.4082*{12345} +0.4082*{31245} -0.8165*{23145}
-perm = idx=(0, 1, 2, 3, 4) value=0.40824829046386307
-perm = idx=(0, 1, 3, 2, 4) value=-0.40824829046386307
-perm = idx=(2, 0, 1, 3, 4) value=0.40824829046386307
-perm = idx=(3, 0, 1, 2, 4) value=-0.40824829046386307
-perm = idx=(1, 2, 0, 3, 4) value=-0.81649658092772615
-perm = idx=(1, 3, 0, 2, 4) value=0.81649658092772615
+P_W = +0.4082*{12345} +0.4082*{31245} -0.8165*{23145}
+P_C = +0.4082*{12345}
+P_C = -0.4082*{12435}
+P_C = +0.4082*{31245}
+P_C = -0.4082*{41235}
+P_C = -0.8165*{23145}
+P_C = +0.8165*{24135}
 file = loop_lst.0 alp=0 gamma_5 n_entries=1056 n_dropped=186 max_abs_dropped=0
     min_abs_kept=0.40824829046386307 crc_idx=13C11413 crc_coeff=6C0624C9
 ...
-revision = f6d0045c8deee7f7b2d8b7dcfb6b1cd8f9effe7f
+revision = 48f73a5470d3f65d05b7746492bd736be2ab4e0d
 compiler = Apple LLVM 21.0.0 (clang-2100.5.3.3)
-created = 2026-12-25T12:59:20+0900
+created = 2027-01-01T21:27:37+0900
 ```
 
 ### 6.5 Order of writing and `--overwrite`
 
 `generate_looplist` writes the files of a channel in this order:
 
-1. With `--overwrite`, it removes an existing `info.txt` (`include/General/Generate.hxx:145-149`).
+1. With `--overwrite`, it removes an existing `info.txt` (`include/General/Generate.hxx:113-117`).
 2. It writes each list file to `<path>.tmp` and renames it to `<path>` (`include/General/HalFormat.hxx:104-121`). An existing file is replaced.
-3. It writes `info.txt` in the same way (`include/General/Generate.hxx:200-209`).
+3. It writes `info.txt` in the same way (`include/General/Generate.hxx:163-172`).
 
 A file with its final name is therefore complete, and a channel directory without `info.txt` belongs to an incomplete run. Such a directory can contain a `.tmp` file of a failed write. Files in the channel directory that the run does not write are kept.
 
@@ -594,32 +580,32 @@ A file with its final name is therefore complete, and a channel directory withou
 | `make check` | builds `test_general` and runs all tests that need no reference lists (`Makefile:22-23`) |
 | `./test_general --legacy-dir <dir>` | also compares with lists of the earlier generator `gen_lst` (Section 7.3) |
 | `./test_general --hf-dir <dir>` | also compares with lists of hadron_force (Section 7.3) |
-| `./test_general --write-small-list <dir>` | runs no test; writes one small list into the existing directory `<dir>`, as `small.bin` in the format of `gen_lst` and as `small.hal` in the format of Section 6.3 (`progs/test_general.cxx:760-764`) |
+| `./test_general --write-small-list <dir>` | runs no test; writes one small list into the existing directory `<dir>`, as `small.bin` in the format of `gen_lst` and as `small.hal` in the format of Section 6.3 (`progs/test_general.cxx:806-810`) |
 
-The options `--legacy-dir` and `--hf-dir` may be combined (`progs/test_general.cxx:901-913`). Each test prints `PASS <name>`, `FAIL <name> (<k> checks failed)` or `SKIP <name> (no <option>)`, and a failed check prints its line and condition (`:36-43`, `:74-80`, `:770-777`). The exit code is 0 if no test failed, 1 if a test failed, and 2 for a wrong command line (`:909-911`, `:950`).
+The options `--legacy-dir` and `--hf-dir` may be combined (`progs/test_general.cxx:947-959`). Each test prints `PASS <name>`, `FAIL <name> (<k> checks failed)` or `SKIP <name> (no <option>)`, and a failed check prints its line and condition (`:35-42`, `:73-79`, `:816-823`). The exit code is 0 if no test failed, 1 if a test failed, and 2 for a wrong command line (`:955-957`, `:996`).
 
 ### 7.2 What the tests check
 
 | Tests | Content |
 |---|---|
-| `sign_of`, `enumerate_G`, `matching_orderings` | signs, the sizes of $G$ and orderings for fixed inputs |
+| `sgn`, `enumerate_G`, `matching_orderings` | signs, the sizes of $G$ and orderings for fixed inputs |
 | `chi_counts`, `chi_elements`, `chi_spin_labels` | the non-zero elements of $\chi$, and the digits and texts of the source spins |
 | `catalog`, `hadron_validate`, `hadron_validate_no_terms`, `bottom_catalog` | fields of catalog entries; `validate()` for every row, and for invalid hadrons |
 | `kappa_and_slots`, `uca_names` | $\kappa$ and the names of selected rows; that no name occurs twice in the table |
-| `W_rows`, `perms_hidden_charm`, `bottom_channels` | $W$ and the permutation table of selected hidden-charm rows; the permutation tables of the bottom channels of Section 4.3, and their lists against those of the rows |
+| `P_W`, `P_C_hidden_charm`, `bottom_channels` | $P_W$ and $P_{\mathcal C}$ of selected hidden-charm channels; $P_{\mathcal C}$ of bottom channels of hadron_force, and their lists against those of the rows whose lists hadron_force reads for them (`progs/test_general.cxx:514-534`) |
 | `element_counts`, `build_stats`, `build_cd_length` | numbers of written and dropped elements of selected lists; the check of the number of packed indices |
-| `sparse_against_dense` | the list of every row against the direct evaluation of Equation (3.4.3) at all $12^{n_q}$ values of $\xi'$; for $n_q=6$ only for two pairs of source spins |
+| `sparse_against_dense` | the list of every row against the direct evaluation of Equation (3.4.4) at all $12^{n_q}$ values of $\xi'$; for $n_q=6$ only for two pairs of source spins |
 | `crc1`, `hal_bytes`, `hal_roundtrip`, `hal_corrupted` | checksum and byte layout; writing and reading back; rejection of damaged files |
 | `duplicate_paths`, `spin_str_and_paths`, and the five tests `generate_...` | file names, `info.txt`, and the behaviour of Section 5.4 and Section 6.5 |
 | `against_legacy_files`, `against_hadron_force_files`, `bottom_against_hadron_force_files` | whole lists against the reference lists of Section 7.3 |
 
-Three tests cover a new row of the channel table without a change of the tests (`progs/test_general.cxx:173`, `:211`, `:409-429`). `catalog` calls `validate()`, and `uca_names` checks that no name occurs twice. `sparse_against_dense` uses one permutation table for both sides of the comparison (`:375`, `:385`, `:395`), so it tests how `build_looplist` assembles the list from that table. The values of $n_H$, the operator terms, $\kappa$ and $W$ of a new row are not tested.
+Three tests cover a new row of the channel table without a change of the tests (`progs/test_general.cxx:172`, `:210`, `:455-475`). `catalog` calls `validate()`, and `uca_names` checks that no name occurs twice. `sparse_against_dense` uses the same $P_{\mathcal C}$ for both sides of the comparison (`:421`, `:431`, `:441`), so it tests how `build_looplist` assembles the list from $P_{\mathcal C}$. The values of $n_H$, the operator terms, $\kappa$, $P_W$ and $P_{\mathcal C}$ of a new row are not tested.
 
 ### 7.3 Reference lists
 
-The three reference tests compare lists element by element, with a tolerance of $10^{-12}$ on each coefficient (`progs/test_general.cxx:445-456`, `:789-797`).
+The three reference tests compare lists element by element, with a tolerance of $10^{-12}$ on each coefficient (`progs/test_general.cxx:491-502`, `:835-843`).
 
-`against_legacy_files` reads the 52 files that `gen_lst` writes for six channels (`progs/test_general.cxx:799-826`). `gen_lst` is the earlier generator of this repository and exists in commit `e698fc9`. The script `progs/make_legacy_reference.sh` builds it from that commit and runs it:
+`against_legacy_files` reads the 52 files that `gen_lst` writes for six channels (`progs/test_general.cxx:845-872`). `gen_lst` is the earlier generator of this repository and exists in commit `e698fc9`. The script `progs/make_legacy_reference.sh` builds it from that commit and runs it:
 
 ```
 CXX=<compiler> BOOST_INC=<boost> bash progs/make_legacy_reference.sh <dir>
@@ -632,10 +618,10 @@ CXX=<compiler> BOOST_INC=<boost> bash progs/make_legacy_reference.sh <dir>
 
 The script works in a temporary `git worktree`, which it removes on exit (`:27-39`).
 
-`against_hadron_force_files` and `bottom_against_hadron_force_files` read lists that are shipped with hadron_force (`progs/test_general.cxx:829-847`, `:873-894`). Give `--hf-dir` the path of the directory `loop.lst.BM` of hadron_force. The tests read these channel directories below its subdirectory `loop.2b_______.lst`:
+`against_hadron_force_files` and `bottom_against_hadron_force_files` read lists that are shipped with hadron_force (`progs/test_general.cxx:875-893`, `:919-940`). Give `--hf-dir` the path of the directory `loop.lst.BM` of hadron_force. The tests read these channel directories below its subdirectory `loop.2b_______.lst`:
 
 - `loop.ProtDM____ProtDM.lst` and `loop.JpsiJpsi_JpsiJpsi.lst`. The first one is compared with the row `ProtDM____ProtDM___`, in the files `loop_lst.0` and `loop_lst.1`.
-- `loop.ProtEtaC_ProtEtaC.lst` and `loop.ProtJpsi_ProtJpsi.lst`. These lists keep one element of each pair of elements that are related by the exchange of the two `u` slots of `Proton`, with twice the coefficient. The test restores the full list before the comparison (`:849-871`, `:892`). Of `loop.ProtEtaC_ProtEtaC.lst`, it reads the files `loop_lst.0` and `loop_lst.1`.
+- `loop.ProtEtaC_ProtEtaC.lst` and `loop.ProtJpsi_ProtJpsi.lst`. These lists keep one element of each pair of elements that are related by the exchange of the two `u` slots of `Proton`, with twice the coefficient. The test restores the full list before the comparison (`:895-917`, `:938`). Of `loop.ProtEtaC_ProtEtaC.lst`, it reads the files `loop_lst.0` and `loop_lst.1`.
 - `loop.EtaC_____EtaC____.lst` and `loop.Dsstar____Ds___.lst`.
 
 The directory `loop.NeutDbarZ____ProtDM.lst` of `loop.lst.BM` is not compared. Its lists differ from the generated lists by the exchange of $\xi'_1$ and $\xi'_2$.
@@ -669,9 +655,9 @@ A hadron whose source operator is not described by one of the three values of `C
 | `include/Core/Invariants.hxx` | the matrix of the source operator, if it is not in the enumeration `Invariants::Gamma` (`include/Core/Invariants.hxx:11-21`) |
 | `include/General/Hadron.hxx` | a factory function that sets the new `ChiKind`; `Hadron::baryon` always sets `baryon_Cg5` (`include/General/Hadron.hxx:29-33`) |
 | `include/General/HadronCatalog.hxx`, `include/General/Channels.hxx` | the hadrons and the rows |
-| `progs/test_general.cxx` | tests for the new kind, and a branch in `legacy_digit` (`progs/test_general.cxx:780-787`) |
+| `progs/test_general.cxx` | tests for the new kind, and a branch in `legacy_digit` (`progs/test_general.cxx:826-833`) |
 
-The four functions decide the number of values of `i_spin` and their meaning, the color-spin factor $\chi$, and the digits of the file name. In the rest of the code, `i_spin` is a loop counter (`include/General/Generate.hxx:119-121`, `:153-154`), and `build_looplist` uses only the list of non-zero elements of each factor of $\chi$ (`include/General/BuildLoopList.hxx:41-42`).
+The four functions decide the number of values of `i_spin` and their meaning, the color-spin factor $\chi$, and the digits of the file name. In the rest of the code, `i_spin` is a loop counter (`include/General/Generate.hxx:87-89`, `:121-122`), and `build_looplist` uses only the list of non-zero elements of each factor of $\chi$ (`include/General/BuildLoopList.hxx:40-41`).
 
 A missing branch in one of the four functions gives `std::logic_error` (`include/General/Chi.hxx:33-112`), and an `i_spin` out of range gives `std::out_of_range` (`:43-49`). Section 5.4 lists the checks of the number of packed indices and of the file names.
 
@@ -691,13 +677,13 @@ Let $g$ run over $G_{H_1}\times G_{H_2}$, acting on the slots. The compressed li
 
 $$\mathcal A[\mathcal L](\xi'_1,\dots,\xi'_{n_q})=\frac{1}{\lvert G_{H_1}\rvert\lvert G_{H_2}\rvert}\sum_{g\in G_{H_1}\times G_{H_2}}{\rm sgn}(g)\,\mathcal L(\xi'_{g(1)},\dots,\xi'_{g(n_q)}) \tag{8.4.1}$$
 
-The function `antisymmetrized` of the tests evaluates Equation (8.4.1) (`progs/test_general.cxx:852-871`).
+The function `antisymmetrized` of the tests evaluates Equation (8.4.1) (`progs/test_general.cxx:898-917`).
 
-The compressed list gives the same correlation function as the full list if the product of the sink blocks changes by the factor ${\rm sgn}(g)$ under every $g$. In the catalog, only `Proton`, `Neutron` and `SigmaCPP` have $\lvert G_H\rvert>1$ (Section 2.5), and their blocks in hadron_force change sign when the source indices of the slots 1 and 3 are exchanged.
+The compressed list gives the same correlation function as the full list if the product of the sink blocks changes by the factor ${\rm sgn}(g)$ under every $g$. If $\lvert G_H\rvert=1$ for both sink hadrons, the only $g$ is the identity. A block made by `PlusEq_Proton_snk` changes sign when the source indices of the slots 1 and 3 are exchanged.
 
-To write this form, the list returned by `build_looplist` can be compressed before it is sorted and saved in `generate_looplist` (`include/General/Generate.hxx:155-159`). `Hadron::G()` returns the elements of $G_H$ (`include/General/Hadron.hxx:53`). The following points are open:
+To write this form, the list returned by `build_looplist` can be compressed before it is sorted and saved in `generate_looplist` (`include/General/Generate.hxx:123-127`). `Hadron::G()` returns the elements of $G_H$ (`include/General/Hadron.hxx:53`). The following points are open:
 
 - the choice of $\xi'^{\,\rm rep}$ in each set;
 - a check, before the compression, that $\mathcal C_{\lambda'}$ changes by ${\rm sgn}(g)$ under every $g$;
-- the sign change under $g$ of the blocks of hadrons that are not in the catalog;
-- the command-line option that selects the form, and the value of `list_form` in `info.txt` (`include/General/Generate.hxx:167`).
+- the sign change under $g$ of blocks that another function of hadron_force makes;
+- the command-line option that selects the form, and the value of `list_form` in `info.txt` (`include/General/Generate.hxx:135`).

@@ -2,7 +2,7 @@
 
 - 作成日: 2027-01-01
 - 起点: branch `general-listgen` の commit `cbfd3cd`。この時点で、コードと説明書に未コミットの変更は無い
-- 状態: コミット A と B は済み。説明書の変更は未着手
+- 状態: コミット A、コミット B、説明書の変更のすべてが済み
 - 「説明書」は `docs/general_looplist_manual/general_looplist_manual.md` を指す
 
 ## 1. 目的
@@ -231,18 +231,24 @@ loop list のファイルの名前と中身は変えない。
 
 ## 6. 説明書の変更
 
+今後追加していくもの(catalog のハドロン、フレーバー、channel)の一覧と個数は、説明書に載せない。説明に要る例だけを載せる。`HadronCatalog.hxx` の行番号も引用しない。
+
 | 節 | 作業 |
 |---|---|
 | 1.1 | プログラムが計算する式の番号を、(3.4.2) から (3.4.4) に直す |
 | 1.2 | 表の手順 2 と 3 を、$P_W$ と `make_P_W`、$P_{\mathcal C}$ と `make_P_C` に直す。手順 4 の「permutation table」を $P_{\mathcal C}$ に直す |
+| 2.1 | フレーバーの一覧を、例に変える |
 | 2.2 | `WTensor.hxx` と `Perms.hxx` の引用を、`P_W.hxx` と `P_C.hxx` に直す |
+| 2.5 | catalog の表を外す。hadron_force の block から `slots`、`n`、`terms` が決まる様子を、`Proton`、`Neutron`、`LambdaC`、`Dbar0` を例に説明する節にする |
 | 3.3 | 見出しに $P_W$ を入れる。式 (3.3.1) と式 (3.3.2) を置く。`make_P_W` と `P_W` の説明に直す。$\tilde\ell$ の選び方で $P_W$ が変わることを、3.2 節の例で示す |
 | 3.4 | 見出しの「permutation table」を $P_{\mathcal C}$ に直す。式 (3.4.3) と式 (3.4.4) を置く。記号 $v$ を消す。`make_P_C` と `P_C` の説明に直す |
 | 3.5 | `build_looplist` が計算する式を (3.4.4) に直す。手順の $(p,v)$ を、`P_C` の行に直す |
 | 3.6 | 表の「$p$ and $v$」の 2 列を消し、$P_W(p)$ と $P_{\mathcal C}(p)$ を $\delta(p;31245)$ の形の式で書く(この文書の 3.3 節) |
+| 4.3 | 同じ list を読む channel の 2 つの表を外し、例に変える |
 | 5.3、5.4、6.4 | log、例外文、`info.txt` の例と説明を、4.4 節の出力に合わせる。6.4 節の、小数 4 桁に丸める係数の説明に `P_C` を足す |
 | 6.1、6.2 | `channel_dir`、`list_path`、`spin_str` の引用を `Generate.hxx` から `ListPath.hxx` に直す |
 | 7.2 | テストの名前 `W_rows` を `P_W` に、`perms_hidden_charm` を `P_C_hidden_charm` に、`sign_of` を `sgn` に直す。`sparse_against_dense` の式の番号を (3.4.4) に直す |
+| 8.4 | catalog のハドロンの名前を挙げる記述を外す |
 
 `general_looplist_manual_tex/` の `MD_CONVENTIONS.md` と `sample/sample.md` も `Perms.hxx` を引用の例に使っている。この 2 つの引用も `P_C.hxx` に直す。
 
@@ -251,9 +257,8 @@ loop list のファイルの名前と中身は変えない。
 説明書は commit `f6536bf` のコードの行番号を引用している。説明書を直すときに、冒頭と 1.4 節の commit を新しい commit に変え、次のファイルを引用する行番号を合わせ直す。
 
 - この変更で行が動くファイル: `Generate.hxx`、`BuildLoopList.hxx`、`P_C.hxx`(今の `Perms.hxx`)、`P_W.hxx`(今の `WTensor.hxx`)、`test_general.cxx`。引用は、上の表の節のほかに 4.1、4.3、5.2、6.3、6.5、7.1、7.3、8.3、8.4 節にもある。
-- `f6536bf` から `cbfd3cd` までに行が動いたファイル: `HadronCatalog.hxx`。`EtaC` の 1 行が増えたので、2.5 節の meson の引用 `:26-39` が `:26-40` になる。
 
-`f6536bf` から `cbfd3cd` までに変わったコードは、`Channels.hxx` と `HadronCatalog.hxx` だけである。説明書は `Channels.hxx` の行番号を引用していない。
+`f6536bf` から `cbfd3cd` までに変わったコードは、`Channels.hxx` と `HadronCatalog.hxx` だけである。変更後の説明書は、この 2 つのファイルの行番号を引用しない。
 
 ## 7. 進める順
 
@@ -273,7 +278,3 @@ loop list のファイルの名前と中身は変えない。
 - `nc`、`nd`、`dim` の置き場所。今は `Chi.hxx` にあり、`HalFormat.hxx` は `nc` と `nd` を使うために `Chi.hxx` を読んでいる。
 - `LoopList` の使われていないメンバー関数 `label`、`set_label`、`entry`、`clear`、`empty`、`idx_data`、`values_data`。
 - `include/Core/` と `include/General/` の統合。
-
-## 9. 説明書の変更までに決める事項
-
-説明書 2.5 節に `EtaC` を足すか。`EtaC` は commit `cbfd3cd` で catalog に入ったが、2.5 節には「The catalog has thirteen mesons」と書かれ、表にも `EtaC` が無い。6 節のとおりに説明書の commit を新しくすると、この記述は catalog と食い違う。
