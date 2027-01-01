@@ -21,6 +21,7 @@
 #include "General/Flavor.hxx"
 #include "General/Generate.hxx"
 #include "General/HalFormat.hxx"
+#include "General/ListPath.hxx"
 #include "General/Ordering.hxx"
 #include "General/P_C.hxx"
 #include "General/P_W.hxx"

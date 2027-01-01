@@ -2,7 +2,7 @@
 
 - 作成日: 2027-01-01
 - 起点: branch `general-listgen` の commit `cbfd3cd`。この時点で、コードと説明書に未コミットの変更は無い
-- 状態: コミット A は済み。コミット B と説明書の変更は未着手
+- 状態: コミット A と B は済み。説明書の変更は未着手
 - 「説明書」は `docs/general_looplist_manual/general_looplist_manual.md` を指す
 
 ## 1. 目的
