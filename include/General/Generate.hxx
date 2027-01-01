@@ -17,15 +17,14 @@
 #include <vector>
 
 #include "Core/LoopList.hxx"
-#include "Core/Permutation.hxx"
 #include "General/BuildLoopList.hxx"
 #include "General/Chi.hxx"
 #include "General/Flavor.hxx"
 #include "General/HalFormat.hxx"
 #include "General/Ordering.hxx"
-#include "General/Perms.hxx"
+#include "General/P_C.hxx"
+#include "General/P_W.hxx"
 #include "General/TwoHadron.hxx"
-#include "General/WTensor.hxx"
 
 namespace General {
 
@@ -70,7 +69,7 @@ struct ChannelReport   { std::string uca_name; std::vector<SpinFileRecord> files
 // With options.overwrite, an existing info.txt is removed before the first list file is written.
 inline ChannelReport generate_looplist(const Channel& channel, const std::string& opath, const GenerateOptions& options,
                                        std::ostream& log) {
-    // make_W assumes every operator term is a rearrangement of the slots; a term that is not gives no row.
+    // make_P_W assumes every operator term is a rearrangement of the slots; a term that is not gives no row.
     channel.validate();
     const auto fmt = [](double x) {
         char work_buf[32];
@@ -97,17 +96,17 @@ inline ChannelReport generate_looplist(const Channel& channel, const std::string
     for (std::size_t i_term = 0; i_term < terms.size(); ++i_term)
         log << prefix << "source " << source.h1().name() << " " << source.h2().name() << " term " << i_term
             << ": c = " << fmt(terms[i_term].coef_) << ", q = " << to_string(terms[i_term].flavors_) << "\n";
-    const WTensor W = make_W(sink, source);
-    log << prefix << "W = " << to_string(W) << "\n";
-    const std::vector<Permutation> perms = make_perms(W, sink);
+    const P_W pw = make_P_W(sink, source);
+    log << prefix << "P_W = " << to_string(pw) << "\n";
+    const P_C pc = make_P_C(pw, sink);
     const std::size_t size_G = enumerate_G(slots).size();
-    log << prefix << "perm rows per source term:";
+    log << prefix << "P_C rows per source term:";
     for (const OperatorTerm& term : terms)
         log << " " << (matching_orderings(slots, term.flavors_).empty() ? std::size_t(0) : size_G);
-    log << " (total " << perms.size() << ")\n";
+    log << " (total " << pc.rows.size() << ")\n";
 
-    if (perms.empty()) {
-        std::string text = "generate_looplist: " + name + ": the permutation table is empty; sink flavors f = " +
+    if (pc.rows.empty()) {
+        std::string text = "generate_looplist: " + name + ": P_C is empty; sink flavors f = " +
                            to_string(slots) + ", source term flavors q =";
         for (const OperatorTerm& term : terms) text += " " + to_string(term.flavors_);
         throw std::invalid_argument(text);
@@ -152,7 +151,7 @@ inline ChannelReport generate_looplist(const Channel& channel, const std::string
     ChannelReport out{name, {}};
     for (int i_spin1 = 0; i_spin1 < source.n_spin1(); ++i_spin1)
         for (int i_spin2 = 0; i_spin2 < source.n_spin2(); ++i_spin2) {
-            BuildResult built = build_looplist(perms, source, i_spin1, i_spin2);
+            BuildResult built = build_looplist(pc, source, i_spin1, i_spin2);
             built.list.validate();
             built.list.sort_by_idx_reverse_lex();
             const std::string path = list_path(opath, channel, i_spin1, i_spin2);
@@ -176,13 +175,8 @@ inline ChannelReport generate_looplist(const Channel& channel, const std::string
     info << "kappa = " << fmt(sink.kappa()) << "\n";
     for (const OperatorTerm& term : terms)
         info << "source_term = c=" << fmt(term.coef_) << " q=" << to_string(term.flavors_) << "\n";
-    info << "W = " << to_string(W) << "\n";
-    for (const Permutation& perm : perms) {
-        info << "perm = idx=(";
-        for (std::size_t j_slot = 0; j_slot < perm.idx.size(); ++j_slot)
-            info << (j_slot > 0 ? ", " : "") << perm.idx[j_slot];
-        info << ") value=" << fmt(perm.value) << "\n";
-    }
+    info << "P_W = " << to_string(pw) << "\n";
+    for (const PRow& row : pc.rows) info << "P_C = " << to_string(row) << "\n";
     for (const SpinFileRecord& record : out.files)
         info << "file = " << std::filesystem::path(record.path).filename().string() << " "
              << chi_spin_text(source.h1().chi(), record.i_spin1) << " " << chi_spin_text(source.h2().chi(), record.i_spin2)

@@ -10,7 +10,7 @@
 namespace General {
 
 // idx must be a permutation of 0..n-1; otherwise the returned sign is meaningless.
-inline int sign_of(const std::vector<int>& idx) {
+inline int sgn(const std::vector<int>& idx) {
     int n_inversion = 0;
     for (std::size_t i_pos = 0; i_pos < idx.size(); ++i_pos)
         for (std::size_t j_pos = i_pos + 1; j_pos < idx.size(); ++j_pos)

@@ -15,8 +15,6 @@
 #include <system_error>
 #include <vector>
 
-#include "Core/Permutation.hxx"
-
 #include "General/BuildLoopList.hxx"
 #include "General/Channels.hxx"
 #include "General/Chi.hxx"
@@ -24,8 +22,8 @@
 #include "General/Generate.hxx"
 #include "General/HalFormat.hxx"
 #include "General/Ordering.hxx"
-#include "General/Perms.hxx"
-#include "General/WTensor.hxx"
+#include "General/P_C.hxx"
+#include "General/P_W.hxx"
 
 // Failed checks of the test that is currently running; reset by run().
 static int n_check_fail_current = 0;
@@ -80,13 +78,13 @@ void run(const char* name, void (*fn)()) {
     }
 }
 
-static void test_sign_of() {
-    CHECK(General::sign_of({0, 1, 2, 3, 4}) == +1);
-    CHECK(General::sign_of({1, 0, 2}) == -1);
-    CHECK(General::sign_of({1, 2, 0}) == +1);
-    CHECK(General::sign_of({3, 2, 1, 0, 4}) == +1);
-    CHECK(General::sign_of({1, 0, 3, 2, 4}) == +1);
-    CHECK(General::sign_of({1, 2, 3, 0, 4}) == -1);
+static void test_sgn() {
+    CHECK(General::sgn({0, 1, 2, 3, 4}) == +1);
+    CHECK(General::sgn({1, 0, 2}) == -1);
+    CHECK(General::sgn({1, 2, 0}) == +1);
+    CHECK(General::sgn({3, 2, 1, 0, 4}) == +1);
+    CHECK(General::sgn({1, 0, 3, 2, 4}) == +1);
+    CHECK(General::sgn({1, 2, 3, 0, 4}) == -1);
 }
 static void test_enumerate_G() {
     using namespace General;
@@ -235,10 +233,10 @@ static std::vector<int> P(const char* digits) {
     for (const char* ch = digits; *ch != '\0'; ++ch) out.push_back(*ch - '1');
     return out;
 }
-// Adds the values of rows with equal idx.
-static std::map<std::vector<int>, double> as_map(const std::vector<Permutation>& perms) {
+// Adds the values of rows with equal p.
+static std::map<std::vector<int>, double> as_map(const std::vector<General::PRow>& rows) {
     std::map<std::vector<int>, double> out;
-    for (const Permutation& perm : perms) out[perm.idx] += perm.value;
+    for (const General::PRow& row : rows) out[row.p] += row.value;
     return out;
 }
 // Same keys, |difference| < tol.
@@ -252,49 +250,58 @@ static bool same_map(const std::map<std::vector<int>, double>& a, const std::map
     return true;
 }
 
-static void check_W_rows(const General::WTensor& W, const std::vector<General::WRow>& expected) {
-    CHECK(W.rows.size() == expected.size());
-    if (W.rows.size() != expected.size()) return;
+static void check_P_W(const General::P_W& pw, const std::vector<General::PRow>& expected) {
+    CHECK(pw.rows.size() == expected.size());
+    if (pw.rows.size() != expected.size()) return;
     for (std::size_t i_row = 0; i_row < expected.size(); ++i_row) {
-        CHECK(W.rows[i_row].ltilde == expected[i_row].ltilde);
-        CHECK(near(W.rows[i_row].coef, expected[i_row].coef, 1e-12));
+        CHECK(pw.rows[i_row].p == expected[i_row].p);
+        CHECK(near(pw.rows[i_row].value, expected[i_row].value, 1e-12));
     }
 }
 
-static void test_W_rows() {
+static void test_P_W() {
     using namespace General;
     const double a = 1.0 / std::sqrt(6.0);
-    const WTensor W_LcD0_LcD0 = make_W({LambdaC, Dbar0}, {LambdaC, Dbar0});
-    check_W_rows(W_LcD0_LcD0, { {P("12345"), +a}, {P("31245"), +a}, {P("23145"), -2 * a} });
-    check_W_rows(make_W({LambdaC, Dbar0}, {SigmaCPP, DM}), { {P("31425"), +1} });
-    check_W_rows(make_W({SigmaCPP, DM}, {LambdaC, Dbar0}), { {P("24135"), -a}, {P("12435"), -a}, {P("41235"), +2 * a} });
-    check_W_rows(make_W({SigmaCPP, DM}, {SigmaCPP, DM}), { {P("12345"), -1} });
-    check_W_rows(make_W({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}), { {P("12345"), -1} });
-    CHECK(to_string(W_LcD0_LcD0) == "+0.4082*{12345} +0.4082*{31245} -0.8165*{23145}");
+    const P_W pw_LcD0_LcD0 = make_P_W({LambdaC, Dbar0}, {LambdaC, Dbar0});
+    check_P_W(pw_LcD0_LcD0, { {P("12345"), +a}, {P("31245"), +a}, {P("23145"), -2 * a} });
+    check_P_W(make_P_W({LambdaC, Dbar0}, {SigmaCPP, DM}), { {P("31425"), +1} });
+    check_P_W(make_P_W({SigmaCPP, DM}, {LambdaC, Dbar0}), { {P("24135"), -a}, {P("12435"), -a}, {P("41235"), +2 * a} });
+    check_P_W(make_P_W({SigmaCPP, DM}, {SigmaCPP, DM}), { {P("12345"), -1} });
+    check_P_W(make_P_W({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}), { {P("12345"), -1} });
+    CHECK(to_string(pw_LcD0_LcD0) == "+0.4082*{12345} +0.4082*{31245} -0.8165*{23145}");
 }
 
-static std::map<std::vector<int>, double> perms_map(const General::TwoHadronSink& sink, const General::TwoHadronSource& source) {
-    return as_map(General::make_perms(General::make_W(sink, source), sink));
+static std::map<std::vector<int>, double> P_C_map(const General::TwoHadronSink& sink, const General::TwoHadronSource& source) {
+    return as_map(General::make_P_C(General::make_P_W(sink, source), sink).rows);
 }
 
-static void test_perms_hidden_charm() {
+static void test_P_C_hidden_charm() {
     using namespace General;
     const double a = 1.0 / std::sqrt(6.0);
-    CHECK(same_map(perms_map({LambdaC, Dbar0}, {LambdaC, Dbar0}),
+    CHECK(same_map(P_C_map({LambdaC, Dbar0}, {LambdaC, Dbar0}),
                    { {P("12345"), +a}, {P("12435"), -a}, {P("31245"), +a}, {P("41235"), -a}, {P("23145"), -2 * a}, {P("24135"), +2 * a} }, 1e-12));
-    CHECK(same_map(perms_map({LambdaC, Dbar0}, {SigmaCPP, DM}),
+    CHECK(same_map(P_C_map({LambdaC, Dbar0}, {SigmaCPP, DM}),
                    { {P("31425"), +1}, {P("41325"), -1} }, 1e-12));
-    CHECK(same_map(perms_map({SigmaCPP, DM}, {LambdaC, Dbar0}),
+    CHECK(same_map(P_C_map({SigmaCPP, DM}, {LambdaC, Dbar0}),
                    { {P("24135"), +a}, {P("24315"), -a}, {P("12435"), +a}, {P("32415"), -a}, {P("41235"), -2 * a}, {P("43215"), +2 * a} }, 1e-12));
-    CHECK(same_map(perms_map({SigmaCPP, DM}, {SigmaCPP, DM}),
+    CHECK(same_map(P_C_map({SigmaCPP, DM}, {SigmaCPP, DM}),
                    { {P("12345"), +1}, {P("32145"), -1} }, 1e-12));
-    CHECK(same_map(perms_map({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}),
+    CHECK(same_map(P_C_map({SigmaCPP, Dbar0}, {SigmaCPP, Dbar0}),
                    { {P("12345"), +1}, {P("32145"), -1}, {P("12435"), -1}, {P("32415"), +1}, {P("42135"), +1}, {P("42315"), -1} }, 1e-12));
+
+    const TwoHadronSink sink(LambdaC, Dbar0);
+    const P_C pc_LcD0_LcD0 = make_P_C(make_P_W(sink, {LambdaC, Dbar0}), sink);
+    const std::vector<std::string> expected_rows = {
+        "+0.4082*{12345}", "-0.4082*{12435}", "+0.4082*{31245}", "-0.4082*{41235}", "-0.8165*{23145}", "+0.8165*{24135}" };
+    CHECK(pc_LcD0_LcD0.rows.size() == expected_rows.size());
+    if (pc_LcD0_LcD0.rows.size() == expected_rows.size())
+        for (std::size_t i_row = 0; i_row < expected_rows.size(); ++i_row)
+            CHECK(to_string(pc_LcD0_LcD0.rows[i_row]) == expected_rows[i_row]);
 }
 
 static General::BuildResult build_channel(const General::Channel& ch, int i_spin1, int i_spin2) {
-    const std::vector<Permutation> perms = General::make_perms(General::make_W(ch.sink(), ch.source()), ch.sink());
-    return General::build_looplist(perms, ch.source(), i_spin1, i_spin2);
+    const General::P_C pc = General::make_P_C(General::make_P_W(ch.sink(), ch.source()), ch.sink());
+    return General::build_looplist(pc, ch.source(), i_spin1, i_spin2);
 }
 // Builds the list of the row of channels whose uca_name() is name.
 static General::BuildResult build_row(const char* name, int i_spin1, int i_spin2) {
@@ -359,6 +366,44 @@ static void test_build_stats() {
     CHECK(jp.list.size() == 144 && jp.stats.n_dropped == 0 && !jp.stats.max_abs_dropped.has_value());
 }
 
+// Dense table of the coefficients of one hadron: size dim^n_slot, index = sum_i cd[i] * dim^i.
+// Every element of nonzeros must have n_slot entries; the entries must be in 0..dim-1, which is not checked.
+static std::vector<dcomplex> chi_dense(const std::vector<General::ChiElement>& nonzeros, int n_slot) {
+    std::size_t n_entry = 1;
+    for (int i_slot = 0; i_slot < n_slot; ++i_slot) n_entry *= General::dim;
+    std::vector<dcomplex> out(n_entry, dcomplex(0.0, 0.0));
+    for (const General::ChiElement& elem : nonzeros) {
+        if (elem.cd.size() != static_cast<std::size_t>(n_slot))
+            throw std::invalid_argument("chi_dense: n_slot=" + std::to_string(n_slot) + ", but an element has " +
+                                        std::to_string(elem.cd.size()) + " entries");
+        std::size_t flat = 0, stride = 1;
+        for (int i_slot = 0; i_slot < n_slot; ++i_slot, stride *= General::dim)
+            flat += static_cast<std::size_t>(elem.cd[i_slot]) * stride;
+        out[flat] += elem.value;
+    }
+    return out;
+}
+
+// sum over the rows of pc of  row.value * chi1(xi[row.p[0..n_slot1-1]]) * chi2(xi[row.p[n_slot1..]])
+// chi1 and chi2 are tables made by chi_dense with n_slot1 and n_slot2 slots;
+// xi has n_slot1 + n_slot2 entries in 0..dim-1, and p of every row of pc has as many entries.
+static dcomplex eval_dense(const General::P_C& pc,
+                           const std::vector<dcomplex>& chi1, int n_slot1,
+                           const std::vector<dcomplex>& chi2, int n_slot2,
+                           const std::vector<int>& xi) {
+    dcomplex out(0.0, 0.0);
+    for (const General::PRow& row : pc.rows) {
+        std::size_t flat1 = 0, stride1 = 1;
+        for (int j_slot = 0; j_slot < n_slot1; ++j_slot, stride1 *= General::dim)
+            flat1 += static_cast<std::size_t>(xi[row.p[j_slot]]) * stride1;
+        std::size_t flat2 = 0, stride2 = 1;
+        for (int j_slot = 0; j_slot < n_slot2; ++j_slot, stride2 *= General::dim)
+            flat2 += static_cast<std::size_t>(xi[row.p[n_slot1 + j_slot]]) * stride2;
+        out += row.value * chi1[flat1] * chi2[flat2];
+    }
+    return out;
+}
+
 // A baryon with two slots: its coefficient elements have three entries.
 static void test_build_cd_length() {
     using namespace General;
@@ -372,7 +417,7 @@ static void test_build_cd_length() {
 // Number of index tuples xi (out of dim^nq) at which build_looplist and eval_dense disagree.
 static std::size_t n_mismatch_sparse_dense(const General::Channel& ch, int i_spin1, int i_spin2) {
     using namespace General;
-    const std::vector<Permutation> perms = make_perms(make_W(ch.sink(), ch.source()), ch.sink());
+    const P_C pc = make_P_C(make_P_W(ch.sink(), ch.source()), ch.sink());
     const int n_slot1 = static_cast<int>(ch.source().h1().slots().size());
     const int n_slot2 = static_cast<int>(ch.source().h2().slots().size());
     const int nq = n_slot1 + n_slot2;
@@ -382,7 +427,7 @@ static std::size_t n_mismatch_sparse_dense(const General::Channel& ch, int i_spi
     std::size_t n_xi = 1;
     for (int i_q = 0; i_q < nq; ++i_q) n_xi *= dim;
     std::vector<dcomplex> sparse(n_xi, dcomplex(0.0, 0.0));
-    const LoopList list = build_looplist(perms, ch.source(), i_spin1, i_spin2).list;
+    const LoopList list = build_looplist(pc, ch.source(), i_spin1, i_spin2).list;
     for (std::size_t k_elem = 0; k_elem < list.size(); ++k_elem) {
         std::size_t flat = 0, stride = 1;
         for (int i_q = 0; i_q < nq; ++i_q, stride *= dim) flat += static_cast<std::size_t>(list.idx(k_elem)[i_q]) * stride;
@@ -392,7 +437,7 @@ static std::size_t n_mismatch_sparse_dense(const General::Channel& ch, int i_spi
     std::size_t n_mismatch = 0;
     std::vector<int> work_xi(nq, 0);
     for (std::size_t flat = 0; flat < n_xi; ++flat) {
-        const dcomplex dense = eval_dense(perms, chi1, n_slot1, chi2, n_slot2, work_xi);
+        const dcomplex dense = eval_dense(pc, chi1, n_slot1, chi2, n_slot2, work_xi);
         if (std::abs(dense) >= eps_coef) {
             if (std::abs(dense - sparse[flat]) >= 1e-12) ++n_mismatch;
         } else if (sparse[flat] != dcomplex(0.0, 0.0)) {
@@ -490,7 +535,7 @@ static void test_bottom_channels() {
     for (const Expected& row : expected) {
         const TwoHadronSource& source = row.channel.source();
         const TwoHadronSource& source_row = channel_named(row.name).source();
-        bool same = same_map(perms_map(row.channel.sink(), source), row.perms, 1e-12) &&
+        bool same = same_map(P_C_map(row.channel.sink(), source), row.perms, 1e-12) &&
                     source.n_spin1() == source_row.n_spin1() && source.n_spin2() == source_row.n_spin2();
         for (int i_spin1 = 0; same && i_spin1 < source.n_spin1(); ++i_spin1)
             for (int i_spin2 = 0; same && i_spin2 < source.n_spin2(); ++i_spin2) {
@@ -861,7 +906,7 @@ static LoopList antisymmetrized(const LoopList& list, const General::TwoHadronSi
                 std::vector<int> work_xi;
                 for (const int slot : g1) work_xi.push_back(xi.at(slot));
                 for (const int slot : g2) work_xi.push_back(xi.at(n_slot1 + slot));
-                sum[work_xi] += norm * General::sign_of(g1) * General::sign_of(g2) * list.value(k_elem);
+                sum[work_xi] += norm * General::sgn(g1) * General::sgn(g2) * list.value(k_elem);
             }
     }
     LoopList out(list.nq(), list.nc(), list.nd());
@@ -911,7 +956,7 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
-    run("sign_of", test_sign_of);
+    run("sgn", test_sgn);
     run("enumerate_G", test_enumerate_G);
     run("matching_orderings", test_matching_orderings);
     run("chi_counts", test_chi_counts);
@@ -922,8 +967,8 @@ int main(int argc, char** argv) {
     run("uca_names", test_uca_names);
     run("hadron_validate", test_hadron_validate);
     run("hadron_validate_no_terms", test_hadron_validate_no_terms);
-    run("W_rows", test_W_rows);
-    run("perms_hidden_charm", test_perms_hidden_charm);
+    run("P_W", test_P_W);
+    run("P_C_hidden_charm", test_P_C_hidden_charm);
     run("bottom_catalog", test_bottom_catalog);
     run("bottom_channels", test_bottom_channels);
     run("element_counts", test_element_counts);
